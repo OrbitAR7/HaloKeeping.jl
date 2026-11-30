@@ -7,8 +7,8 @@ Closed-loop stationkeeping on the Earth-Moon 9:2 near-rectilinear halo orbit
 is validated against nonlinear Monte Carlo, and annual ΔV is attributed to its
 sources.
 
-**Status: under construction.** The unit system and the reference orbit exist
-so far. There are no stationkeeping results yet, and nothing below should be read
+**Status: under construction.** The unit system, the reference orbit and the
+error and disturbance models exist so far. There are no stationkeeping results yet, and nothing below should be read
 as a finding.
 
 ## Problems
@@ -31,9 +31,18 @@ refined by multiple shooting at the exact 9:2 period, with its state transition
 matrix history and Floquet multipliers. Integration uses Vern9 at 1e-13. The
 equations are in `docs/src/derivations.md`.
 
-Planned: Earth-Moon circular restricted three-body truth and reference, impulsive
-maneuvers, the Gates execution-error model, cannonball solar radiation pressure,
-injected and filter-based navigation errors, x-axis crossing, Floquet-mode and
+Error and disturbance models built so far:
+- maneuver execution errors in the four-parameter Gates form (Oguri 2024);
+- cannonball solar radiation pressure, with the Sun turning once per synodic
+  month in the rotating frame;
+- momentum-desaturation impulses;
+- white process acceleration, with its covariance integrated along the orbit.
+
+Parameter sets are taken from Davis et al. (AAS 17-269 and AAS 22-545), with every
+reading of an ambiguous value stated in the derivations.
+
+Planned: impulsive stationkeeping maneuvers, injected and filter-based navigation
+errors, x-axis crossing, Floquet-mode and
 linear-quadratic controllers, linear covariance analysis, Monte Carlo, and Sobol
 sensitivity indices.
 

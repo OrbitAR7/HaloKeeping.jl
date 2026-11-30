@@ -2,7 +2,7 @@
 
 julia_version = "1.12.3"
 manifest_format = "2.0"
-project_hash = "8233b5a95d66f8105f07b50b284d8e049dc4d0ed"
+project_hash = "16e20e81a2e0a69e71475661f57f8e4134872104"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -497,7 +497,7 @@ uuid = "a0844989-3bd2-4988-8bea-c9407ab0941b"
 version = "1.1.0"
 
 [[deps.HaloKeeping]]
-deps = ["EstimationToolkit", "LinearAlgebra", "LiouvilleMixtures", "OrbitalMechanics", "OrdinaryDiffEqVerner", "StaticArrays"]
+deps = ["EstimationToolkit", "LinearAlgebra", "LiouvilleMixtures", "OrbitalMechanics", "OrdinaryDiffEqVerner", "Random", "StaticArrays"]
 path = "."
 uuid = "13c62657-f6e0-4d6d-a394-5f7a1053a689"
 version = "0.1.0-DEV"

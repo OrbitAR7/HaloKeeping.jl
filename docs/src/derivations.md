@@ -138,3 +138,85 @@ the difference from that paper is most likely a different choice of
 characteristic units, which the paper does not state. The reference orbit here
 keeps this package's units throughout; changing them would change the orbit, not
 just its scale.
+
+## Execution errors (Gates model)
+
+For a commanded impulse ``\mathbf{u}`` with ``\hat{\mathbf{u}} = \mathbf{u}/|\mathbf{u}|``,
+the execution error is zero-mean Gaussian with covariance
+
+```math
+P(\mathbf{u}) = \sigma_m^2\,\hat{\mathbf{u}}\hat{\mathbf{u}}^\mathsf{T}
+ + \sigma_p^2\,(I - \hat{\mathbf{u}}\hat{\mathbf{u}}^\mathsf{T}), \qquad
+\sigma_m^2 = \sigma_1^2 + \sigma_2^2|\mathbf{u}|^2, \quad
+\sigma_p^2 = \sigma_3^2 + \sigma_4^2|\mathbf{u}|^2,
+```
+
+the four-parameter form of Oguri (2024, eqs. 9–10) after Gates (1963): fixed and
+proportional magnitude errors along the burn, and fixed and proportional pointing
+errors across it. Oguri writes ``P = T\,\mathrm{diag}(\sigma_p^2, \sigma_p^2,
+\sigma_m^2)\,T^\mathsf{T}`` with ``T`` built from the z axis; since both pointing
+axes have the same variance, any orthonormal pair perpendicular to
+``\hat{\mathbf{u}}`` gives the same ``P``. The error depends on the commanded
+impulse, so its covariance in a linear covariance analysis is
+``\mathbb{E}[P(\mathbf{u})] = \sigma_3^2 I + \sigma_2^2\,\mathbb{E}[\mathbf{u}\mathbf{u}^\mathsf{T}]
++ \sigma_4^2(\mathbb{E}|\mathbf{u}|^2 I - \mathbb{E}[\mathbf{u}\mathbf{u}^\mathsf{T}])
++ (\sigma_1^2 - \sigma_3^2)\,\mathbb{E}[\hat{\mathbf{u}}\hat{\mathbf{u}}^\mathsf{T}]``.
+The proportional terms are exact in second moments. The fixed terms need
+``\mathbb{E}[\hat{\mathbf{u}}\hat{\mathbf{u}}^\mathsf{T}]``, which is not a function
+of the covariance of ``\mathbf{u}`` alone. When ``\sigma_1 = \sigma_3`` (an
+isotropic fixed part, as in both published sets used here) that term vanishes.
+
+**Published sets, and how they are read.** Davis et al. (AAS 22-545, p. 2) give 3σ
+values: 1.5% in magnitude, 1° in direction, and a fixed 1.42 mm/s in a random
+direction. Read here as ``\sigma_2`` = 0.5%, ``\sigma_4`` = (1/3)°, and an isotropic
+fixed part with ``\sigma_1 = \sigma_3`` = 0.473 mm/s per axis. Davis et al. (AAS
+17-269, p. 9) give either a fixed 0.03 cm/s (3σ) in a random direction, read as
+0.1 mm/s per axis, or 1% (1σ) of the magnitude. Whether "3σ in a random direction"
+means the magnitude or each axis is not stated; per axis is assumed.
+
+## Solar radiation pressure
+
+Cannonball model, with the Sun in the Earth-Moon plane at 1 au and infinitely far
+away:
+
+```math
+\mathbf{a}_\text{SRP}(t) = -\frac{S_\odot}{c}\,C_r\,\frac{A}{m}\,\hat{\mathbf{s}}(t), \qquad
+\hat{\mathbf{s}}(t) = (\cos\theta, \sin\theta, 0), \quad
+\theta(t) = \theta_0 - \frac{2\pi t}{T_\text{syn}},
+```
+
+with ``S_\odot`` = 1361 W/m² (IAU 2015 Resolution B3) and ``c`` exact. In the
+rotating frame the Sun turns clockwise once per synodic month. Neglected: the
+5.1° inclination of the lunar orbit to the ecliptic, the parallax of the Sun
+across the Earth-Moon system (under 0.3°), the eccentricity of the Earth's orbit
+(±1.7% in distance, ±3.4% in pressure), and eclipses. The acceleration depends on
+time only, so it moves the trajectory but adds nothing to the variational
+equations.
+
+For the Gateway-like spacecraft of Davis et al. (AAS 17-269, p. 9: 25 848 kg,
+50 m², ``C_r`` = 2) the magnitude is ``4.540\times10^{-6} \cdot 2 \cdot 50 / 25\,848
+= 1.756\times10^{-8}`` m/s². Starting at apolune, it displaces the orbit by
+about 47 km by the next perilune. At that size, second-order terms make the
+linear (STM) prediction of the displacement about 1e-4 off in relative terms.
+Truth runs draw ``C_r`` and ``A`` once per run with 1σ errors of 10% and 5%.
+
+## Desaturation impulses and white acceleration
+
+Desaturations are isotropic Gaussian impulses at fixed orbital phases. For the
+Gateway baseline (Davis et al., AAS 22-545, p. 2): four per revolution, 1 cm/s
+3σ, read as 1/3 cm/s per axis. The phases 0.48, 0.50, 0.52 (around perilune) and
+0.98 (just before an apolune burn) are assumed; the paper gives no timing.
+
+White acceleration with per-axis power spectral density ``q`` accumulates the
+state covariance
+
+```math
+Q(t) = \int_0^t \Phi(t,\tau)\,B q B^\mathsf{T}\,\Phi(t,\tau)^\mathsf{T} d\tau,
+\qquad \dot Q = A Q + Q A^\mathsf{T} + B q B^\mathsf{T}, \quad B = \begin{pmatrix}0\\ I\end{pmatrix},
+```
+
+integrated with the state. In Monte Carlo runs it is applied as a constant
+acceleration over each interval ``\Delta t`` with per-axis variance ``q/\Delta t``,
+which has the same covariance to ``O((\Delta t/t)^2)``. Davis et al. (AAS 17-269,
+Table 4, p. 9) use ``q`` = 3.0444e-16 m²/s³ as the process-noise equivalent of SRP
+mismodelling.

@@ -65,8 +65,8 @@ import LiouvilleMixtures as LM
 
     @testset "monodromy matrix" begin
         # Product of the 20 stored segment STMs against one full-period integration.
-        _, M1 = propagate_stm(x0, T)
-        dM = opnorm(M - M1)
+        _, M_single = propagate_stm(x0, T)
+        dM = opnorm(M - M_single)
         @info "monodromy: product of segments vs single integration" dM opnorm(M)
         @test dM / opnorm(M) < 1e-9
         # Monodromy acceptance: symplectic with the rotating-frame form,

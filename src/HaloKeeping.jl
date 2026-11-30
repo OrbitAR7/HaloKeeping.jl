@@ -26,6 +26,7 @@ The system constants (gravitational parameters and `l*`) are those of
 module HaloKeeping
 
 using LinearAlgebra
+using Random: AbstractRNG, randn
 using StaticArrays
 using OrdinaryDiffEqVerner
 using OrbitalMechanics: CR3BPSystem, EARTH_MOON, cr3bp_eom, cr3bp_jacobian
@@ -41,9 +42,16 @@ export ReferenceOrbit, multiple_shooting, reference_orbit
 export state_at, stm_between, stm_at, monodromy, monodromy_at
 export floquet_multipliers, reciprocal_pairs, stability_index, jacobi_constant
 export moon_distance, perilune_radius, apolune_radius
+export SOLAR_IRRADIANCE_1AU, SPEED_OF_LIGHT, SOLAR_PRESSURE_1AU
+export GatesModel, gates_covariance, execution_error, execute
+export davis2022_execution_errors, davis2017_execution_errors
+export sun_direction, SRPModel, srp_acceleration, sample_srp, davis2017_srp
+export DesaturationModel, desaturation_times, desaturation_impulse, davis2022_desaturations
+export ProcessNoise, sample_process_acceleration, process_noise_cov, davis2017_srp_process_noise
 
 include("units.jl")
 include("dynamics.jl")
 include("reference.jl")
+include("disturbances.jl")
 
 end # module

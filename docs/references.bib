@@ -16,7 +16,7 @@
   year      = {2024},
   eprint    = {2403.04062},
   archivePrefix = {arXiv},
-  note      = {Verified 30 Nov 2026 against arXiv v3. NRHO orbit maintenance is one of its examples: CR3BP, Gates execution error, Kalman-filter navigation, three maneuver opportunities per revolution. No comparison with x-axis crossing control.}
+  note      = {Verified 30 Nov 2026 against arXiv v3. NRHO orbit maintenance is one of its examples: CR3BP, Gates execution error, Kalman-filter navigation, three maneuver opportunities per revolution. No comparison with x-axis crossing control. Used: the four-parameter Gates form, Sec. III-A2, eqs. (9)-(10).}
 }
 
 @article{kumagai2025robust,
@@ -73,6 +73,15 @@
   howpublished = {\url{https://ssd-api.jpl.nasa.gov/periodic_orbits.api?sys=earth-moon&family=halo&libr=2&branch=S&periodmin=1.49&periodmax=1.53&periodunits=TU}},
   year         = {2026},
   note         = {Queried 30 Nov 2026: Earth-Moon, halo family, L2, southern branch, periods 1.49 to 1.53 TU, 18 rows. System: mass ratio 1.215058560962404e-02, length unit 389703.264829278 km, time unit 382981.289129055 s. Rows 8 to 10 are copied into test/test_jpl_catalogue.jl. Field definitions from https://ssd-api.jpl.nasa.gov/doc/periodic_orbits.html (2020 June): "jacobi" is the normalized Jacobi constant; "stability" is the stability index, with stability requiring an index of at most one.}
+}
+
+@article{mamajek2015nominal,
+  author  = {Mamajek, E. E. and Prsa, A. and Torres, G. and others},
+  title   = {IAU 2015 Resolution B3 on Recommended Nominal Conversion Constants for Selected Solar and Planetary Properties},
+  year    = {2015},
+  eprint  = {1510.07674},
+  archivePrefix = {arXiv},
+  note    = {Verified 30 Nov 2026 against the arXiv record and HTML text (title as recorded there; first three authors as listed). Used: nominal total solar irradiance 1361 W/m^2 at 1 au, conversion table and Note 3 (Cycle 23 mean, +/-1 W/m^2 at 2 sigma).}
 }
 
 % -----------------------------------------------------------------------------
