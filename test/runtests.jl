@@ -7,7 +7,15 @@ using Test
 const FULL_TESTS = get(ENV, "HALOKEEPING_FULL_TESTS", "false") == "true"
 @info "HaloKeeping tests: $(FULL_TESTS ? "full" : "fast") tier, $(Threads.nthreads()) threads"
 
+# The 9:2 NRHO takes several seconds to build, so build it once.
+import LiouvilleMixtures
+const SEED = LiouvilleMixtures.nrho_9_2(SYSTEM)
+const REF = reference_orbit(seed = SEED)
+
 @testset "HaloKeeping" verbose = true begin
     include("test_aqua.jl")
     include("test_units.jl")
+    include("test_dynamics.jl")
+    include("test_reference.jl")
+    include("test_jpl_catalogue.jl")
 end

@@ -25,13 +25,25 @@ The system constants (gravitational parameters and `l*`) are those of
 """
 module HaloKeeping
 
-using OrbitalMechanics: CR3BPSystem, EARTH_MOON
+using LinearAlgebra
+using StaticArrays
+using OrdinaryDiffEqVerner
+using OrbitalMechanics: CR3BPSystem, EARTH_MOON, cr3bp_eom, cr3bp_jacobian
+import OrbitalMechanics: jacobi_constant, monodromy, stability_index
+using LiouvilleMixtures: nrho_9_2
 
 export SYSTEM, SECONDS_PER_DAY, SYNODIC_MONTH_DAYS
 export length_unit, time_unit, velocity_unit, acceleration_unit
 export to_km, from_km, to_km_per_s, from_km_per_s, to_mm_per_s, from_mm_per_s
 export to_days, from_days, synodic_period, nrho_9_2_period
+export PROPAGATION_TOL, propagate, propagate_stm
+export ReferenceOrbit, multiple_shooting, reference_orbit
+export state_at, stm_between, stm_at, monodromy, monodromy_at
+export floquet_multipliers, reciprocal_pairs, stability_index, jacobi_constant
+export moon_distance, perilune_radius, apolune_radius
 
 include("units.jl")
+include("dynamics.jl")
+include("reference.jl")
 
 end # module

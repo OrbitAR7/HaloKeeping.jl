@@ -67,6 +67,14 @@
   note      = {Verified 30 Nov 2026 against arXiv v1 (7 Oct 2026); submitted to the 2027 AAS/AIAA Space Flight Mechanics Meeting. Vertical orbits, not the 9:2 NRHO.}
 }
 
+@misc{jplperiodicorbits2026,
+  author       = {{NASA/JPL Solar System Dynamics Group}},
+  title        = {Three-Body Periodic Orbits API, version 1.0},
+  howpublished = {\url{https://ssd-api.jpl.nasa.gov/periodic_orbits.api?sys=earth-moon&family=halo&libr=2&branch=S&periodmin=1.49&periodmax=1.53&periodunits=TU}},
+  year         = {2026},
+  note         = {Queried 30 Nov 2026: Earth-Moon, halo family, L2, southern branch, periods 1.49 to 1.53 TU, 18 rows. System: mass ratio 1.215058560962404e-02, length unit 389703.264829278 km, time unit 382981.289129055 s. Rows 8 to 10 are copied into test/test_jpl_catalogue.jl. Field definitions from https://ssd-api.jpl.nasa.gov/doc/periodic_orbits.html (2020 June): "jacobi" is the normalized Jacobi constant; "stability" is the stability index, with stability requiring an index of at most one.}
+}
+
 % -----------------------------------------------------------------------------
 % Listed by the authors' group but not read
 % -----------------------------------------------------------------------------
@@ -84,12 +92,30 @@
 % -----------------------------------------------------------------------------
 
 @inproceedings{davis2017orbit,
-  author    = {Davis, Diane C. and others},
+  author    = {Davis, Diane C. and Bhatt, Sagar A. and Howell, Kathleen C. and Jang, Jiann-Woei and Whitley, Ryan L. and Clark, Fred D. and Guzzetti, Davide and Zimovan, Emily M. and Barton, Gregg H.},
   title     = {Orbit Maintenance and Navigation of Human Spacecraft at Cislunar Near Rectilinear Halo Orbits},
-  booktitle = {AAS/AIAA Space Flight Mechanics Meeting},
   number    = {AAS 17-269},
   year      = {2017},
-  note      = {Unverified.}
+  url       = {https://ntrs.nasa.gov/api/citations/20170001347/downloads/20170001347.pdf},
+  note      = {Title, authors and paper number verified 30 Nov 2026 against the PDF (NTRS and Purdue copies). Conference name not printed in the copy read. Used: stability index definition, eq. (1), p. 2; CR3BP 9:2 NRHO perilune radius "approximately 3233 km", p. 3 (no mass ratio or units stated).}
+}
+
+@inproceedings{davis2022burn,
+  author    = {Davis, Diane C. and Scheuerle, Stephen T. and Williams, Dale A. and Miguel, Frederick S. and Zimovan-Spreen, Emily M. and Howell, Kathleen C.},
+  title     = {Orbit Maintenance Burn Details for Spacecraft in a Near Rectilinear Halo Orbit},
+  number    = {AAS 22-545},
+  year      = {2022},
+  url       = {https://ntrs.nasa.gov/api/citations/20220010495/downloads/AAS_Charlotte_DavSchWilSprMigHow.pdf},
+  note      = {Title, authors and paper number verified 30 Nov 2026 against the NTRS PDF; the conference (AAS/AIAA Astrodynamics Specialist Conference, Charlotte) is inferred from the file name, not printed. Used: 9:2 NRHO stability index "approximately 1.3", p. 2. Also p. 2: baseline navigation, execution, SRP and desaturation error set and area-to-mass ratio 0.02 m^2/kg, for the error models.}
+}
+
+@techreport{nasa2019gateway,
+  title       = {White Paper: Gateway Destination Orbit Model: A Continuous 15 Year NRHO Reference Trajectory},
+  institution = {National Aeronautics and Space Administration},
+  year        = {2019},
+  month       = {aug},
+  url         = {https://ntrs.nasa.gov/api/citations/20190030294/downloads/20190030294.pdf},
+  note        = {Verified 30 Nov 2026 against the NTRS PDF (dated 20 August 2019; no author printed). Ephemeris-model reference: perilune radius 3196 to 3557 km, mean 3366 km; mean period 6.562 days, p. 2.}
 }
 
 @inproceedings{guzzetti2017stationkeeping,

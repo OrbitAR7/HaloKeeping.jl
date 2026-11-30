@@ -7,8 +7,9 @@ Closed-loop stationkeeping on the Earth-Moon 9:2 near-rectilinear halo orbit
 is validated against nonlinear Monte Carlo, and annual ΔV is attributed to its
 sources.
 
-**Status: under construction.** Only the package skeleton and unit system exist
-so far. There are no results yet, and nothing below should be read as a finding.
+**Status: under construction.** The unit system and the reference orbit exist
+so far. There are no stationkeeping results yet, and nothing below should be read
+as a finding.
 
 ## Problems
 
@@ -22,6 +23,13 @@ so far. There are no results yet, and nothing below should be read as a finding.
 4. Where does linear covariance analysis stop agreeing with nonlinear Monte Carlo?
 
 ## Methods
+
+Built so far: the 9:2 NRHO reference orbit, seeded by single shooting from
+[orbital-mechanics-jl](https://github.com/OrbitAR7/orbital-mechanics-jl) (through
+[LiouvilleMixtures.jl](https://github.com/OrbitAR7/LiouvilleMixtures.jl)) and
+refined by multiple shooting at the exact 9:2 period, with its state transition
+matrix history and Floquet multipliers. Integration uses Vern9 at 1e-13. The
+equations are in `docs/src/derivations.md`.
 
 Planned: Earth-Moon circular restricted three-body truth and reference, impulsive
 maneuvers, the Gates execution-error model, cannonball solar radiation pressure,
@@ -40,7 +48,17 @@ weekly full tier adds the slow statistical checks.
 
 ## Gaps
 
-Everything beyond the unit system.
+Everything beyond the reference orbit. For the reference orbit itself:
+
+- The perilune radius is 3249.3 km, against "approximately 3233 km" in Davis et
+  al. (AAS 17-269). That paper does not state its mass ratio or units, so the
+  16 km difference is recorded, not tuned away. The 9:2 member of the CR3BP
+  family depends on the characteristic time unit: with the units of JPL's
+  periodic-orbit catalogue it has a perilune radius of 2936 km instead.
+- Checked against JPL's Three-Body Periodic Orbits catalogue in nondimensional
+  units, with JPL's mass ratio for the catalogue orbit and this package's mass
+  ratio for its own orbit (see `docs/src/derivations.md` for which comparison
+  uses which).
 
 ## Reproduce
 
