@@ -1,0 +1,127 @@
+using LinearAlgebra, StaticArrays, Random
+
+@testset "controllers without noise" begin
+    T = REF.period
+    TABLE = OrbitTable(REF)
+    LQ = LinearQuadratic(REF, 0.0; σ_r = from_km(10.0), σ_v = from_mm_per_s(10.0), σ_u = from_mm_per_s(10.0))
+    CONTROLLERS = (("x-axis crossing", XAxisCrossing()), ("Floquet mode", FloquetMode()), ("linear-quadratic", LQ))
+
+    # Injected deviation: 1 km in position and 10 mm/s in velocity, random directions.
+    rng = MersenneTwister(5)
+    δ = SVector{6}(vcat(from_km(1.0) * normalize(randn(rng, 3)), from_mm_per_s(10.0) * normalize(randn(rng, 3))))
+
+    @testset "building blocks" begin
+        # xz-plane crossing: from apolune, the next crossing is perilune at T/2.
+        xc, τ = xz_crossing(REF.states[1], 0.49T)
+        @test τ ≈ T / 2 atol = 1e-10
+        @test abs(xc[2]) < 1e-13
+        @test_throws ErrorException xz_crossing(REF.states[1], 0.49T; maxiter = 0)
+
+        # Distance from the orbit: zero on it, and the size of a radial offset.
+        @test orbit_distance(TABLE, state_at(REF, 0.37T)) < 1e-12
+        x = state_at(REF, 0.2T)
+        n = normalize(cross(SVector(x[4], x[5], x[6]), SVector(0.0, 0.0, 1.0)))
+        @test orbit_distance(TABLE, x + vcat(from_km(2.0) * n, zeros(3))) ≈ from_km(2.0) rtol = 1e-3
+        # Nearest epoch recovers a shift along the orbit.
+        @test nearest_epoch(REF, state_at(REF, 0.3T + 1e-3), 0.3T) ≈ 0.3T + 1e-3 atol = 1e-10
+
+        # Unstable mode: real multiplier λ ≈ -2.19 with M v = λ v and wᵀ v = 1.
+        λ, v, w = unstable_mode(REF, 0.25T)
+        @test λ ≈ real(floquet_multipliers(REF)[1]) rtol = 1e-8
+        @test monodromy_at(REF, 0.25T) * v ≈ λ * v rtol = 1e-8
+        @test dot(w, v) ≈ 1 rtol = 1e-12
+    end
+
+    @testset "each controller does what it says" begin
+        x = state_at(REF, 0.0) + δ
+        # x-axis crossing: after the impulse, the x-velocity at the perilune
+        # crossing 6.5 revolutions on equals the reference's, within the
+        # corrector's tolerance (1e-11) plus integration error.
+        u = command(XAxisCrossing(), REF, 0.0, x)
+        xc, _ = xz_crossing(x + B_VEL * u, 6.5T)
+        @test abs(xc[4] - state_at(REF, 6.5T)[4]) < 1e-10
+        # With too few iterations at every horizon the corrector gives up loudly.
+        @test_throws ErrorException command(XAxisCrossing(maxiter = 1), REF, 0.0, x)
+        # Floquet mode: the impulse removes the unstable coordinate (linear,
+        # exact up to round-off).
+        uf = command(FloquetMode(), REF, 0.0, x)
+        τ = nearest_epoch(REF, x, 0.0)
+        _, _, w = unstable_mode(REF, τ)
+        @test abs(dot(w, x + B_VEL * uf - state_at(REF, τ))) < 1e-12 * norm(w)
+        # The phase-locked variant uses the deviation at the same time.
+        us = command(FloquetMode(phase_free = false), REF, 0.0, x)
+        _, _, w0 = unstable_mode(REF, 0.0)
+        @test abs(dot(w0, x + B_VEL * us - REF.states[1])) < 1e-12 * norm(w0)
+        # Linear-quadratic: u = -K δx, and the linearized loop is stable. δx is
+        # recovered as x - x_ref, which loses ~1e-16 absolute on components of
+        # size ~1e-6, so the comparison is relative 1e-9.
+        @test command(LQ, REF, 0.0, x) ≈ -(LQ.gain * δ) rtol = 1e-9
+        ρ = maximum(abs, eigvals(Matrix(closed_loop_matrix(LQ, REF))))
+        @info "linear-quadratic closed-loop spectral radius per revolution" ρ
+        @test ρ < 1
+        @test_throws ArgumentError LinearQuadratic(REF, 0.0; horizon = 0, σ_r = 1.0, σ_v = 1.0, σ_u = 1.0)
+        @test command(NoControl(), REF, 0.0, x) == zeros(3)
+    end
+
+    @testset "no deviation, no ΔV" begin
+        # Acceptance: starting exactly on the reference, a year of control costs
+        # nothing "to numerical precision". Integration error (~1e-13 per
+        # revolution) is amplified by the unstable mode (×2.19 per revolution)
+        # and, for x-axis crossing, by the 6.5-revolution horizon; measured totals
+        # are below 1.3e-5 mm/s, so the bound is 1e-4 mm/s over 56 revolutions.
+        # The orbit stays within 1 cm of the reference (measured 1 mm).
+        for (name, c) in CONTROLLERS
+            r = simulate_noise_free(REF, c, zeros(6); table = TABLE)
+            @test to_mm_per_s(sum(norm, r.dv)) < 1e-4
+            @test to_km(maximum(r.distance)) < 1e-5
+        end
+        # With the 0.15 cm/s minimum maneuver of Davis et al. (AAS 17-269, p. 9)
+        # the tiny corrections are skipped, so round-off grows by 2.19 per
+        # revolution until a correction exceeds the threshold. The first 20
+        # revolutions execute nothing, and the orbit is still kept for the year.
+        r = simulate_noise_free(REF, XAxisCrossing(), zeros(6); table = TABLE, threshold = from_mm_per_s(1.5))
+        @test all(iszero, r.dv[1:20])
+        @test all(u -> iszero(u) || norm(u) >= from_mm_per_s(1.5), r.dv)
+        @test to_km(maximum(r.distance)) < 10
+    end
+
+    @testset "return from a small deviation and stay for a year" begin
+        # Acceptance: from 1 km and 10 mm/s off the reference, each controller
+        # brings the orbit back and keeps it there for 56 revolutions.
+        # - Bounded: the distance from the reference orbit never exceeds 10 km
+        #   (ten times the initial offset; measured 3.1 km at most).
+        # - Back: after a year the distance is below the initial 1 km.
+        # - Settled: the ΔV of the last five revolutions is below 10% of the
+        #   first burn (measured 5% for x-axis crossing, which keeps trimming
+        #   towards a target 6.5 revolutions ahead, and under 0.1% for the other two).
+        for (name, c) in CONTROLLERS
+            r = simulate_noise_free(REF, c, δ; table = TABLE)
+            total = to_mm_per_s(sum(norm, r.dv))
+            @info "noise-free return" name total_mm_s = total first_mm_s = to_mm_per_s(norm(r.dv[1])) max_distance_km = to_km(maximum(r.distance)) final_distance_km = to_km(r.distance[end]) final_time_deviation_km = to_km(r.deviation[end])
+            @test to_km(maximum(r.distance)) < 10
+            @test to_km(r.distance[end]) < 1
+            @test sum(norm, r.dv[end-4:end]) < 0.1 * norm(r.dv[1])
+            # Regression values of this noise-free case (mm/s), to catch changes.
+            name == "x-axis crossing" && @test total ≈ 3.263 rtol = 1e-3
+            name == "Floquet mode" && @test total ≈ 2.127 rtol = 1e-3
+            name == "linear-quadratic" && @test total ≈ 29.25 rtol = 1e-3
+        end
+        # Only the linear-quadratic controller holds the phase: its deviation from
+        # the reference at the same time returns to zero, while the other two
+        # leave a drift along the orbit (about 110 km after a year here).
+        rl = simulate_noise_free(REF, LQ, δ; table = TABLE)
+        @test to_km(rl.deviation[end]) < 1e-3
+        rx = simulate_noise_free(REF, XAxisCrossing(), δ; table = TABLE)
+        @test to_km(rx.deviation[end]) > 50
+        # The phase-locked Floquet variant keeps paying for that drift.
+        rs = simulate_noise_free(REF, FloquetMode(phase_free = false), δ; table = TABLE)
+        @test sum(norm, rs.dv) > 10 * sum(norm, simulate_noise_free(REF, FloquetMode(), δ; table = TABLE).dv)
+    end
+
+    @testset "without control the orbit is lost" begin
+        # Baseline: the same deviation, no maneuvers. The unstable mode grows by
+        # 2.19 per revolution and the spacecraft leaves the NRHO within the year.
+        r = simulate_noise_free(REF, NoControl(), δ; table = TABLE)
+        @test to_km(maximum(r.distance)) > 1e5
+    end
+end

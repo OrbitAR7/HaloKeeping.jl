@@ -7,15 +7,19 @@ Closed-loop stationkeeping on the Earth-Moon 9:2 near-rectilinear halo orbit
 is validated against nonlinear Monte Carlo, and annual ΔV is attributed to its
 sources.
 
-**Status: under construction.** The unit system, the reference orbit and the
-error and disturbance models exist so far. There are no stationkeeping results yet, and nothing below should be read
+**Status: under construction.** The unit system, the reference orbit, the error
+and disturbance models and three controllers exist so far. There are no stationkeeping results yet, and nothing below should be read
 as a finding.
 
 ## Problems
 
 1. How does annual stationkeeping ΔV, in mean and 99th percentile, divide among
    navigation error, maneuver execution error, unmodelled accelerations and
-   maneuver placement?
+   maneuver placement? A one-at-a-time linear covariance budget of mean annual ΔV
+   by error source already exists for x-axis crossing control (Davis et al., AAS
+   17-269, Table 5). What this repository adds is a variance-based (Sobol)
+   attribution that includes interactions, the same attribution for the 99th
+   percentile, and a check of the linear budget against Monte Carlo.
 2. Where on the orbit should measurements and burns be placed, and how does that
    change when navigation error depends on orbit position?
 3. How far is the standard x-axis crossing heuristic from a tuned linear-quadratic
@@ -41,10 +45,16 @@ Error and disturbance models built so far:
 Parameter sets are taken from Davis et al. (AAS 17-269 and AAS 22-545), with every
 reading of an ambiguous value stated in the derivations.
 
-Planned: impulsive stationkeeping maneuvers, injected and filter-based navigation
-errors, x-axis crossing, Floquet-mode and
-linear-quadratic controllers, linear covariance analysis, Monte Carlo, and Sobol
-sensitivity indices.
+Controllers built so far, each tested without noise:
+- x-axis crossing control as described by Davis et al. (2017);
+- cancellation of the unstable Floquet mode;
+- finite-horizon linear-quadratic control.
+
+The first two do not hold the phase along the orbit; the third does, and it pays
+for it (see the derivations).
+
+Planned: injected and filter-based navigation errors, linear covariance analysis,
+Monte Carlo, and Sobol sensitivity indices.
 
 ## Findings
 

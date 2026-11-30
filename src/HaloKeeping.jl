@@ -44,14 +44,19 @@ export floquet_multipliers, reciprocal_pairs, stability_index, jacobi_constant
 export moon_distance, perilune_radius, apolune_radius
 export SOLAR_IRRADIANCE_1AU, SPEED_OF_LIGHT, SOLAR_PRESSURE_1AU
 export GatesModel, gates_covariance, execution_error, execute
+export RandomDirectionError, execution_covariance
 export davis2022_execution_errors, davis2017_execution_errors
 export sun_direction, SRPModel, srp_acceleration, sample_srp, davis2017_srp
 export DesaturationModel, desaturation_times, desaturation_impulse, davis2022_desaturations
 export ProcessNoise, sample_process_acceleration, process_noise_cov, davis2017_srp_process_noise
+export B_VEL, Controller, NoControl, command, xz_crossing
+export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
+export OrbitTable, orbit_distance, simulate_noise_free
 
 include("units.jl")
 include("dynamics.jl")
 include("reference.jl")
 include("disturbances.jl")
+include("control.jl")
 
 end # module

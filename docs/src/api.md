@@ -58,6 +58,8 @@ SPEED_OF_LIGHT
 SOLAR_PRESSURE_1AU
 GatesModel
 gates_covariance
+RandomDirectionError
+execution_covariance
 execution_error
 execute
 davis2022_execution_errors
@@ -75,4 +77,23 @@ ProcessNoise
 sample_process_acceleration
 process_noise_cov
 davis2017_srp_process_noise
+```
+
+## Controllers and the closed loop
+
+```@docs
+B_VEL
+Controller
+command
+NoControl
+xz_crossing
+XAxisCrossing
+nearest_epoch
+FloquetMode
+unstable_mode
+LinearQuadratic
+closed_loop_matrix
+OrbitTable
+orbit_distance
+simulate_noise_free
 ```

@@ -220,3 +220,59 @@ acceleration over each interval ``\Delta t`` with per-axis variance ``q/\Delta t
 which has the same covariance to ``O((\Delta t/t)^2)``. Davis et al. (AAS 17-269,
 Table 4, p. 9) use ``q`` = 3.0444e-16 m²/s³ as the process-noise equivalent of SRP
 mismodelling.
+
+## Stationkeeping controllers
+
+All three apply one impulse per revolution, by default at apolune, where Davis et
+al. (AAS 17-269, p. 6) place it because errors applied near perilune destabilize
+the orbit.
+
+**x-axis crossing control** (Davis et al. 2017, pp. 6–7). At the maneuver epoch
+``t``, find the impulse ``\mathbf{u}`` that makes the rotating x-velocity at the
+xz-plane crossing near perilune, ``h`` revolutions downstream (``h`` = 6.5),
+equal to the reference value there. Let ``\mathbf{x}_s`` be the state at the
+predicted crossing time ``\tau`` and ``\Phi = \partial\mathbf{x}_s/\partial\mathbf{x}(t)``.
+Moving the crossing to keep ``y = 0`` gives ``\delta\tau = -\Phi_{2\cdot}\delta\mathbf{x}/\dot y``,
+so the x-velocity at the crossing has gradient
+
+```math
+\mathbf{g} = \left(\Phi_{4\cdot} - \frac{\ddot x}{\dot y}\,\Phi_{2\cdot}\right) B ,
+```
+
+and the minimum-norm Newton step for the residual ``r = v_x - v_{x,\text{ref}}`` is
+``\mathbf{u} \leftarrow \mathbf{u} - \mathbf{g}\,r/|\mathbf{g}|^2``. If it fails, the
+horizon falls back to 4.5, 2.5 and 0.5 revolutions, as in the paper. One equation
+cannot pin down the orbit: the loop settles on a nearby periodic orbit with a
+perpendicular perilune crossing, which may differ slightly in period, so the
+phase drifts along the reference.
+
+**Floquet-mode control.** With unstable multiplier ``\lambda_u`` of ``M(\tau) =
+\Phi(\tau+T,\tau)``, right eigenvector ``\mathbf{v}_u`` and left eigenvector
+``\mathbf{w}_u`` (``\mathbf{w}_u^\mathsf{T}\mathbf{v}_u = 1``), the unstable coordinate of a
+deviation is ``c = \mathbf{w}_u^\mathsf{T}\delta\mathbf{x}``. The impulse that zeros it
+with the least ``|\mathbf{u}|`` solves ``\mathbf{w}_u^\mathsf{T}(\delta\mathbf{x} + B\mathbf{u}) =
+0``: ``\mathbf{u} = -c\,\mathbf{w}_v/|\mathbf{w}_v|^2``. The deviation is taken from the
+nearest point of the reference, ``\tau^* = \arg\min_\tau |\mathbf{r} -
+\mathbf{r}_\text{ref}(\tau)|``, not from ``\mathbf{x}_\text{ref}(t)``. This matters.
+Without control of phase, the deviation measured at the same time grows linearly
+with the drift along the orbit (about 110 km in a year after a 1 km, 1 cm/s
+start). Its nonlinear part then leaks into ``c``: the phase-locked version keeps
+spending about 2 mm/s per revolution, the phase-free one stops after the first
+burn.
+
+**Linear-quadratic control.** With one impulse per revolution at phase ``\phi``, the
+deviation obeys ``\delta\mathbf{x}_{k+1} = M(\delta\mathbf{x}_k + B\mathbf{u}_k)``, with
+``M = \Phi(\phi T + T, \phi T)``. This is time-invariant, so a finite-horizon
+Riccati recursion with ``A = M``, ``G = MB`` and weights from Bryson's rule gives
+one gain ``K``, applied as ``\mathbf{u} = -K\delta\mathbf{x}`` with ``\delta\mathbf{x} =
+\mathbf{x} - \mathbf{x}_\text{ref}(t)``. It is the only one of the three that also
+holds the phase. That costs ΔV the other two do not spend (29 mm/s against 2 to
+3 mm/s in the noise-free return from 1 km, 1 cm/s), so comparisons must say
+whether phase is held.
+
+**Minimum maneuver.** With Davis et al.'s 0.15 cm/s threshold, corrections below it
+are skipped and the deviation grows by the unstable multiplier (×2.19 per
+revolution) until one exceeds it. Even from round-off alone this gives a limit
+cycle: a 2 mm/s burn about every 8 revolutions after the first 23, about 10 mm/s
+per year. The threshold is a nonlinearity that linear covariance analysis cannot
+represent.

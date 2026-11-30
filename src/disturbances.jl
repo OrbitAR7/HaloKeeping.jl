@@ -110,11 +110,45 @@ function execution_error(m::GatesModel, u::AbstractVector, rng::AbstractRNG)
 end
 
 """
+    RandomDirectionError(magnitude)
+
+An execution error of fixed `magnitude` (nondimensional speed) in a uniformly
+random direction, added to every executed burn. Its covariance is
+`magnitude² / 3 · I`. Davis et al. (AAS 17-269, p. 9, Table 2) list their fixed
+execution error as "0.03 cm/s, fixed, random direction", while the other rows of
+that table read "1σ, 0 mean, Gaussian"; this type is that reading.
+"""
+struct RandomDirectionError
+    magnitude::Float64
+    function RandomDirectionError(m::Real)
+        m >= 0 || throw(ArgumentError("magnitude must be non-negative"))
+        new(m)
+    end
+end
+
+function execution_error(m::RandomDirectionError, u::AbstractVector, rng::AbstractRNG)
+    norm(u) == 0 && return zero(SVector{3,Float64})
+    return m.magnitude * normalize(SVector(randn(rng), randn(rng), randn(rng)))
+end
+
+"""
+    execution_covariance(model, u) -> SMatrix{3,3}
+
+Covariance of the execution error for the commanded impulse `u`: the Gates
+covariance for a [`GatesModel`](@ref), `magnitude²/3 · I` for a
+[`RandomDirectionError`](@ref). Zero for `u = 0`.
+"""
+execution_covariance(m::GatesModel, u::AbstractVector) = gates_covariance(m, u)
+execution_covariance(m::RandomDirectionError, u::AbstractVector) =
+    norm(u) == 0 ? zero(SMatrix{3,3,Float64,9}) : (m.magnitude^2 / 3) * SMatrix{3,3,Float64,9}(I)
+
+"""
     execute(model, u, rng) -> SVector{3}
 
 The executed impulse `u + execution_error(model, u, rng)`.
 """
-execute(m::GatesModel, u::AbstractVector, rng::AbstractRNG) = SVector{3,Float64}(u) + execution_error(m, u, rng)
+execute(m::Union{GatesModel,RandomDirectionError}, u::AbstractVector, rng::AbstractRNG) =
+    SVector{3,Float64}(u) + execution_error(m, u, rng)
 
 """
     davis2022_execution_errors(sys = SYSTEM) -> GatesModel
@@ -130,17 +164,22 @@ davis2022_execution_errors(sys::CR3BPSystem = SYSTEM) =
     GatesModel(from_mm_per_s(1.42 / 3, sys), 0.015 / 3, from_mm_per_s(1.42 / 3, sys), deg2rad(1 / 3))
 
 """
-    davis2017_execution_errors(kind, sys = SYSTEM) -> GatesModel
+    davis2017_execution_errors(kind, sys = SYSTEM)
 
-The two execution-error models of Davis et al. (AAS 17-269, p. 9, Table 2):
-- `:fixed`: 0.03 cm/s in a random direction, 3σ in the text on p. 9. Read as an
-  isotropic per-axis 1σ of 0.1 mm/s (σ1 = σ3).
-- `:percent`: 1% (1σ) of the magnitude (σ2 = 0.01).
+The execution-error models of Davis et al. (AAS 17-269, p. 9). The fixed model is
+stated two ways in the paper, so both readings are available:
+- `:fixed_uniform`: Table 2, "0.03 cm/s, fixed, random direction": a
+  [`RandomDirectionError`](@ref) of magnitude 0.3 mm/s (per-axis rms 0.173 mm/s).
+- `:fixed_gaussian`: the linear covariance paragraph, "maneuver execution error
+  magnitude of 0.03 cm/s (3σ)": isotropic Gaussian, read as per-axis 1σ of
+  0.1 mm/s (a [`GatesModel`](@ref) with σ1 = σ3).
+- `:percent`: Table 2, 1% (1σ) of the magnitude (σ2 = 0.01).
 """
 function davis2017_execution_errors(kind::Symbol, sys::CR3BPSystem = SYSTEM)
-    kind === :fixed && return GatesModel(from_mm_per_s(0.1, sys), 0.0, from_mm_per_s(0.1, sys), 0.0)
+    kind === :fixed_uniform && return RandomDirectionError(from_mm_per_s(0.3, sys))
+    kind === :fixed_gaussian && return GatesModel(from_mm_per_s(0.1, sys), 0.0, from_mm_per_s(0.1, sys), 0.0)
     kind === :percent && return GatesModel(0.0, 0.01, 0.0, 0.0)
-    throw(ArgumentError("kind must be :fixed or :percent"))
+    throw(ArgumentError("kind must be :fixed_uniform, :fixed_gaussian or :percent"))
 end
 
 # -----------------------------------------------------------------------------

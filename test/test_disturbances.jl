@@ -58,12 +58,32 @@ end
             # a 10 cm/s burn: magnitude 1σ = √(0.473² + (0.005 · 100)²) mm/s
             u = SVector(from_mm_per_s(100.0), 0.0, 0.0)
             @test to_mm_per_s(sqrt(gates_covariance(g, u)[1, 1])) ≈ sqrt((1.42 / 3)^2 + 0.5^2) rtol = 1e-12
-            f, p = davis2017_execution_errors(:fixed), davis2017_execution_errors(:percent)
+            f, p = davis2017_execution_errors(:fixed_gaussian), davis2017_execution_errors(:percent)
             @test to_mm_per_s(f.σ1) ≈ 0.1 rtol = 1e-14
             @test f.σ2 == 0
             @test p.σ2 == 0.01
             @test p.σ1 == 0
             @test_throws ArgumentError davis2017_execution_errors(:other)
+            @test execution_covariance(f, u) == gates_covariance(f, u)
+        end
+
+        @testset "fixed magnitude in a random direction" begin
+            # Davis et al. 2017 Table 2 reading: every error has length 0.3 mm/s,
+            # direction uniform on the sphere, so the covariance is m²/3 · I.
+            m = davis2017_execution_errors(:fixed_uniform)
+            @test to_mm_per_s(m.magnitude) ≈ 0.3 rtol = 1e-14
+            u = SVector(1e-4, 2e-4, 0.0)
+            rng = MersenneTwister(13)
+            N = 100_000
+            δs = [execution_error(m, u, rng) for _ in 1:N]
+            @test all(δ -> isapprox(norm(δ), m.magnitude; rtol = 1e-14), δs)
+            P = execution_covariance(m, u)
+            @test P ≈ (m.magnitude^2 / 3) * I
+            @test _cov_within(cov(reduce(hcat, δs); dims = 2), P, N)
+            @test execution_error(m, zeros(3), rng) == zeros(3)
+            @test execution_covariance(m, zeros(3)) == zeros(3, 3)
+            @test execute(m, u, MersenneTwister(2)) ≈ u + execution_error(m, u, MersenneTwister(2))
+            @test_throws ArgumentError RandomDirectionError(-1.0)
         end
     end
 
