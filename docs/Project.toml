@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+HaloKeeping = "13c62657-f6e0-4d6d-a394-5f7a1053a689"
+
+[sources]
+HaloKeeping = {path = ".."}
+
+[compat]
+Documenter = "1"

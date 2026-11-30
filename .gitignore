@@ -1,0 +1,9 @@
+planning/
+.DS_Store
+docs/build/
+docs/Manifest.toml
+scripts/checkpoints/
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+lcov.info

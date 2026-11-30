@@ -1,0 +1,23 @@
+name = "HaloKeeping"
+uuid = "13c62657-f6e0-4d6d-a394-5f7a1053a689"
+version = "0.1.0-DEV"
+authors = ["Hamoud Alshammari"]
+
+[deps]
+OrbitalMechanics = "250cb768-ee57-4cca-8e52-7aae82f4f625"
+
+[sources]
+OrbitalMechanics = {rev = "98a43ae50553149c8d9322e7768f2193ee23c4d2", url = "https://github.com/OrbitAR7/orbital-mechanics-jl"}
+
+[compat]
+Aqua = "0.8"
+OrbitalMechanics = "1"
+Test = "1"
+julia = "1.10"
+
+[extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Aqua", "Test"]

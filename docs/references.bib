@@ -1,0 +1,184 @@
+% References for HaloKeeping.jl.
+%
+% Each entry's note says whether it has been checked online (title, authors, venue,
+% year), when, and against what. "Unverified" entries must be checked before any
+% number from them is used. Numbers taken from a paper are cited in the code or
+% docs with a page, table or equation.
+
+% -----------------------------------------------------------------------------
+% Verified (30 Nov 2026, arXiv abstract pages and HTML full texts)
+% -----------------------------------------------------------------------------
+
+@inproceedings{oguri2024chance,
+  author    = {Oguri, Kenshiro},
+  title     = {Chance-Constrained Control for Safe Spacecraft Autonomy: Convex Programming Approach},
+  booktitle = {2024 American Control Conference (ACC)},
+  year      = {2024},
+  eprint    = {2403.04062},
+  archivePrefix = {arXiv},
+  note      = {Verified 30 Nov 2026 against arXiv v3. NRHO orbit maintenance is one of its examples: CR3BP, Gates execution error, Kalman-filter navigation, three maneuver opportunities per revolution. No comparison with x-axis crossing control.}
+}
+
+@article{kumagai2025robust,
+  author    = {Kumagai, Naoya and Oguri, Kenshiro},
+  title     = {Robust Cislunar Low-Thrust Trajectory Optimization under Uncertainties via Sequential Covariance Steering},
+  journal   = {Journal of Guidance, Control, and Dynamics},
+  year      = {2025},
+  eprint    = {2502.01907},
+  archivePrefix = {arXiv},
+  note      = {Verified 30 Nov 2026 against arXiv v2 ("to appear" in JGCD; volume and pages not yet known). Low-thrust transfers (DRO to DRO, L2 NRHO to L1 halo), not stationkeeping. Cited for the covariance-steering method only.}
+}
+
+@misc{shimane2025autonomous,
+  author    = {Shimane, Yuri and Berntorp, Karl and Di Cairano, Stefano and Weiss, Avishai},
+  title     = {Autonomous Navigation and Station-Keeping on Near-Rectilinear Halo Orbits},
+  year      = {2025},
+  eprint    = {2512.01182},
+  archivePrefix = {arXiv},
+  note      = {Verified 30 Nov 2026 (v1 1 Dec 2025, v4 11 Sep 2026; v2 read). x-axis crossing control in an ephemeris model with an optical-navigation EKF in the loop, and a burn-location sweep within 15 degrees of apolune. Not chance-constrained. Numbers quoted from v2 must be rechecked against v4 before use.}
+}
+
+@article{shimane2025mpc,
+  author    = {Shimane, Yuri and Di Cairano, Stefano and Ho, Koki and Weiss, Avishai},
+  title     = {Revolution-Spaced Output-Feedback Model Predictive Control for Station Keeping on Near-Rectilinear Halo Orbits},
+  journal   = {IEEE Transactions on Control Systems Technology},
+  year      = {2025},
+  doi       = {10.1109/TCST.2025.3614324},
+  eprint    = {2502.05013},
+  archivePrefix = {arXiv},
+  note      = {Title, authors and arXiv record verified 30 Nov 2026; venue and DOI from the OpenAlex record, not yet checked on the publisher's page. Whether it compares MPC with x-axis crossing control has not been checked yet.}
+}
+
+@misc{shrivastava2026robust,
+  author    = {Shrivastava, Shaurya and Oguri, Kenshiro},
+  title     = {Robust Halo Orbit Stationkeeping Under Missed Thrust Events and Maneuver Execution Errors},
+  year      = {2026},
+  eprint    = {2610.12906},
+  archivePrefix = {arXiv},
+  note      = {Verified 30 Nov 2026 against arXiv v1 (9 Oct 2026). Mean-square-stable periodic feedback for the 9:2 NRHO in the CR3BP; Monte Carlo only, no navigation filter.}
+}
+
+@misc{phung2026vertical,
+  author    = {Phung, Derek and Shimane, Yuri},
+  title     = {High-Fidelity Baseline Design and Station Keeping Analyses for Earth-Moon Vertical Orbits},
+  year      = {2026},
+  eprint    = {2610.10803},
+  archivePrefix = {arXiv},
+  note      = {Verified 30 Nov 2026 against arXiv v1 (7 Oct 2026); submitted to the 2027 AAS/AIAA Space Flight Mechanics Meeting. Vertical orbits, not the 9:2 NRHO.}
+}
+
+% -----------------------------------------------------------------------------
+% Listed by the authors' group but not read
+% -----------------------------------------------------------------------------
+
+@inproceedings{kumagai2023nrho,
+  author    = {Kumagai, Naoya and Oguri, Kenshiro},
+  title     = {Robust NRHO Station-keeping Planning with Maneuver Location Optimization under Operational Uncertainties},
+  booktitle = {AAS/AIAA Astrodynamics Specialist Conference},
+  year      = {2023},
+  note      = {Title, authors, venue and year from the Purdue Oguri group publication list (checked 30 Nov 2026). No full text found; not read. Paper number unknown.}
+}
+
+% -----------------------------------------------------------------------------
+% Unverified: from the brief, to be checked before use
+% -----------------------------------------------------------------------------
+
+@inproceedings{davis2017orbit,
+  author    = {Davis, Diane C. and others},
+  title     = {Orbit Maintenance and Navigation of Human Spacecraft at Cislunar Near Rectilinear Halo Orbits},
+  booktitle = {AAS/AIAA Space Flight Mechanics Meeting},
+  number    = {AAS 17-269},
+  year      = {2017},
+  note      = {Unverified.}
+}
+
+@inproceedings{guzzetti2017stationkeeping,
+  author    = {Guzzetti, Davide and others},
+  title     = {Stationkeeping Analysis for Spacecraft in Lunar Near Rectilinear Halo Orbits},
+  booktitle = {AAS/AIAA Space Flight Mechanics Meeting},
+  number    = {AAS 17-395},
+  year      = {2017},
+  note      = {Unverified.}
+}
+
+@inproceedings{newman2018stationkeeping,
+  author    = {Newman, Clark P. and others},
+  title     = {Stationkeeping, Orbit Determination, and Attitude Control for Spacecraft in Near Rectilinear Halo Orbits},
+  booktitle = {AAS/AIAA Astrodynamics Specialist Conference},
+  number    = {AAS 18-388},
+  year      = {2018},
+  note      = {Unverified.}
+}
+
+@article{zimovanspreen2020nrho,
+  author    = {Zimovan-Spreen, Emily M. and Howell, Kathleen C. and Davis, Diane C.},
+  title     = {Near Rectilinear Halo Orbits and Nearby Higher-Period Dynamical Structures: Orbital Stability and Resonance Properties},
+  journal   = {Celestial Mechanics and Dynamical Astronomy},
+  year      = {2020},
+  note      = {Unverified (title as remembered, to be checked). Source for the 9:2 resonance definition and published Jacobi constant and stability index.}
+}
+
+@misc{nrhodownstream2021,
+  title     = {An Analysis of Downstream Uncertainty in NRHO Stationkeeping Strategies},
+  year      = {2021},
+  url       = {https://www.researchgate.net/publication/357538887_An_Analysis_of_Downstream_Uncertainty_in_NRHO_Stationkeeping_Strategies},
+  note      = {Unverified: authors and venue not yet identified.}
+}
+
+@article{geller2006lincov,
+  author    = {Geller, David K.},
+  title     = {Linear Covariance Techniques for Orbital Rendezvous Analysis and Autonomous Onboard Mission Planning},
+  journal   = {Journal of Guidance, Control, and Dynamics},
+  year      = {2006},
+  note      = {Unverified.}
+}
+
+@techreport{gates1963execution,
+  author      = {Gates, C. R.},
+  title       = {A Simplified Model of Midcourse Maneuver Execution Errors},
+  institution = {Jet Propulsion Laboratory},
+  number      = {TR 32-504},
+  year        = {1963},
+  note        = {Unverified.}
+}
+
+@article{simo1987stationkeeping,
+  author    = {Sim{\'o}, Carles and others},
+  title     = {On the Optimal Station Keeping Control of Halo Orbits},
+  journal   = {Acta Astronautica},
+  year      = {1987},
+  note      = {Unverified.}
+}
+
+@article{okamoto2018covariance,
+  author    = {Okamoto, Kazuhide and Goldshtein, Maxim and Tsiotras, Panagiotis},
+  title     = {Optimal Covariance Control for Stochastic Systems Under Chance Constraints},
+  journal   = {IEEE Control Systems Letters},
+  year      = {2018},
+  note      = {Unverified (title as remembered, to be checked).}
+}
+
+@article{benedikter2022covariance,
+  author    = {Benedikter, Boris and others},
+  title     = {Convex Approach to Covariance Control with Application to Stochastic Low-Thrust Trajectory Optimization},
+  journal   = {Journal of Guidance, Control, and Dynamics},
+  year      = {2022},
+  note      = {Unverified (title as remembered, to be checked).}
+}
+
+@article{saltelli2010variance,
+  author    = {Saltelli, Andrea and others},
+  title     = {Variance Based Sensitivity Analysis of Model Output. Design and Estimator for the Total Sensitivity Index},
+  journal   = {Computer Physics Communications},
+  year      = {2010},
+  note      = {Unverified (title as remembered, to be checked).}
+}
+
+@incollection{doggett1992calendars,
+  author    = {Doggett, LeRoy E.},
+  title     = {Calendars},
+  booktitle = {Explanatory Supplement to the Astronomical Almanac},
+  editor    = {Seidelmann, P. Kenneth},
+  year      = {1992},
+  note      = {Unverified: the mean synodic month 29.530588853 days was taken from a secondary source that attributes it to this chapter.}
+}
