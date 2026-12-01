@@ -1,0 +1,15 @@
+# Regenerate every result and results/summary.md from a clean checkout:
+#
+#   julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
+#   julia --project=scripts -t auto scripts/reproduce_all.jl
+#
+# Each script can also be run on its own. Long Monte Carlo runs checkpoint to
+# scripts/checkpoints/ and resume when rerun.
+
+const SCRIPTS = ["literature_comparison.jl"]
+
+for s in SCRIPTS
+    @info "running $s"
+    t = @elapsed include(joinpath(@__DIR__, s))
+    @info "finished $s in $(round(t; digits = 1)) s"
+end

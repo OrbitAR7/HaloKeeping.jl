@@ -97,3 +97,14 @@ OrbitTable
 orbit_distance
 simulate_noise_free
 ```
+
+## Monte Carlo
+
+```@docs
+InjectedNavigation
+davis2017_navigation
+MonteCarloSetup
+run_trial
+run_monte_carlo
+summarize
+```

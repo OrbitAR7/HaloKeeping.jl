@@ -40,20 +40,22 @@ command(::NoControl, ref::ReferenceOrbit, t::Real, x::AbstractVector) = zero(SVe
 # -----------------------------------------------------------------------------
 
 """
-    xz_crossing(x, τ; sys = SYSTEM, tol = 1e-13, maxiter = 20) -> (x_c, τ_c)
+    xz_crossing(x, τ; sys = SYSTEM, accel = nothing, t0 = 0.0, tol = 1e-13, maxiter = 20)
+        -> (x_c, τ_c)
 
-Propagate `x` and find the crossing of the xz-plane (`y = 0`) nearest to the
-elapsed time `τ`, by Newton's method on the time, `δτ = −y / ẏ`. Returns the
-state at the crossing and the elapsed time to it. Throws an error if it does not
-converge.
+Propagate `x` (at absolute time `t0`) and find the crossing of the xz-plane
+(`y = 0`) nearest to the elapsed time `τ`, by Newton's method on the time,
+`δτ = −y / ẏ`. `accel` is an extra time-dependent acceleration as in
+[`propagate`](@ref). Returns the state at the crossing and the elapsed time to
+it. Throws an error if it does not converge.
 """
-function xz_crossing(x::AbstractVector, τ::Real; sys::CR3BPSystem = SYSTEM, tol::Real = 1e-13,
-                     maxiter::Integer = 20)
-    xc = propagate(x, τ; sys)
+function xz_crossing(x::AbstractVector, τ::Real; sys::CR3BPSystem = SYSTEM, accel = nothing,
+                     t0::Real = 0.0, tol::Real = 1e-13, maxiter::Integer = 20)
+    xc = propagate(x, τ; sys, accel, t0)
     for _ in 1:maxiter
         abs(xc[2]) < tol && return xc, τ
         δ = -xc[2] / xc[5]
-        xc = propagate(xc, δ; sys)
+        xc = propagate(xc, δ; sys, accel, t0 = t0 + τ)
         τ += δ
     end
     error("xz_crossing: no convergence in $maxiter iterations")
@@ -64,12 +66,16 @@ end
 # -----------------------------------------------------------------------------
 
 """
-    XAxisCrossing(; horizon = 6.5, fallbacks = (4.5, 2.5, 0.5), tol = 1e-11, maxiter = 15)
+    XAxisCrossing(; horizon = 6.5, fallbacks = (4.5, 2.5, 0.5), tol = 1e-11, maxiter = 15,
+                  srp = nothing, max_dv = from_mm_per_s(2000.0))
 
 x-axis crossing control as described by Davis et al. (AAS 17-269, pp. 6–7): at
 each maneuver epoch, a single-shooting corrector varies the three components of
-an impulse to make the rotating-frame x-velocity at the xz-plane crossing near
-perilune, `horizon` revolutions downstream, equal to the reference value there.
+an impulse to make the rotating-frame x-velocity at the spacecraft's own
+xz-plane crossing `horizon` reference periods later equal to the reference's
+value at perilune. With maneuvers at apolune, a horizon of `k + 0.5`
+revolutions lands on a perilune crossing; the crossing is found on the
+spacecraft's trajectory, so drift along the orbit does not matter.
 If the corrector does not converge, the horizon is shortened to each of
 `fallbacks` in turn; if all fail, an error is thrown.
 
@@ -79,40 +85,50 @@ gradient with respect to the impulse:
 `g = (Φ₄· − f₄ Φ₂· / ẏ)[:, 4:6]`, the STM row corrected for the shift of the
 crossing time (same form as the single-shooting corrector of
 OrbitalMechanics.jl). `tol` is on the x-velocity residual (nondimensional).
+
+`srp`, if given (an [`SRPModel`](@ref)), is the nominal solar radiation pressure
+the targeter includes in its predictions. Davis et al. target "with no errors in
+propagation": the nominal force model, not the truth.
+
+`max_dv` (nondimensional speed, default 2 m/s) rejects a converged solution
+larger than it, which then counts as a failed solve at that horizon. Over a
+6.5-revolution horizon the single equation has other roots far from the small
+correction wanted: burns of 6 to 40 m/s that also give the target x-velocity at
+some crossing, on a different orbit. In Monte Carlo runs at Davis et al.'s
+medium navigation error, every failed trial (47 of 10 000 across
+configurations) had accepted such a root, while no successful trial had a burn
+above 0.84 m/s; 2 m/s lies between the two.
 """
 Base.@kwdef struct XAxisCrossing <: Controller
     horizon::Float64 = 6.5
     fallbacks::Tuple{Vararg{Float64}} = (4.5, 2.5, 0.5)
     tol::Float64 = 1e-11
     maxiter::Int = 15
+    srp::Union{Nothing,SRPModel} = nothing
+    max_dv::Float64 = from_mm_per_s(2000.0)
 end
 
-# epoch of the reference perilune (phase 1/2) nearest to t + h·T
-function _target_epoch(ref::ReferenceOrbit, t::Real, h::Real)
-    T = ref.period
-    k = round((t + h * T) / T - 0.5)
-    return (k + 0.5) * T
-end
+_accel(c::XAxisCrossing) = c.srp === nothing ? nothing : (s -> srp_acceleration(c.srp, s))
 
 function _xaxis_solve(c::XAxisCrossing, ref::ReferenceOrbit, t, x, h)
     sys = ref.system
-    t_target = _target_epoch(ref, t, h)
-    t_target > t || return nothing
-    vx_ref = state_at(ref, t_target)[4]
+    τ0 = h * ref.period
+    vx_ref = state_at(ref, ref.period / 2)[4]     # reference x-velocity at perilune
     x0 = SVector{6,Float64}(x)
     u = zero(SVector{3,Float64})
-    τ = t_target - t
+    τ = τ0
+    accel = _accel(c)
     for _ in 1:c.maxiter
         x1 = x0 + B_VEL * u
-        xs, Φ = propagate_stm(x1, τ; sys)
-        xc, τc = xz_crossing(xs, 0.0; sys)
+        xs, Φ = propagate_stm(x1, τ; sys, accel, t0 = t)
+        xc, τc = xz_crossing(xs, 0.0; sys, accel, t0 = t + τ)
         τ += τc                               # follow the crossing as u changes
         r = xc[4] - vx_ref
-        abs(r) < c.tol && return u
+        abs(r) < c.tol && return (norm(u) <= c.max_dv ? u : nothing)
         f = cr3bp_eom(xs, sys.μ)
         g = SVector{3}(ntuple(j -> Φ[4, 3+j] - f[4] * Φ[2, 3+j] / xs[5], Val(3)))
         u -= g * (r / dot(g, g))
-        abs(τ - (t_target - t)) < 0.25 * ref.period || return nothing   # lost the crossing
+        abs(τ - τ0) < 0.25 * ref.period || return nothing   # lost the crossing
     end
     return nothing
 end
@@ -137,15 +153,19 @@ end
 """
     nearest_epoch(ref, x, t_guess; maxiter = 8) -> Float64
 
-The epoch `τ` near `t_guess` at which the reference position is closest to the
-position of `x`, by Newton's method on `φ(τ) = ½|r − r_ref(τ)|²` (as in
+The epoch `τ` within half a period of `t_guess` at which the reference position
+is closest to the position of `x`: the best of 64 equally spaced epochs, refined
+by Newton's method on `φ(τ) = ½|r − r_ref(τ)|²` (as in
 [`orbit_distance`](@ref)). Used to measure a deviation from the reference orbit
 without the drift along it.
 """
 function nearest_epoch(ref::ReferenceOrbit, x::AbstractVector, t_guess::Real; maxiter::Integer = 8)
     sys = ref.system
     r = SVector(x[1], x[2], x[3])
-    τ = float(t_guess)
+    # coarse search over one period around the guess, so a phase drift of any
+    # size does not send Newton to a distant local minimum
+    cands = [float(t_guess) + (j / 64) * ref.period for j in -32:31]
+    τ = cands[argmin([sum(abs2, r - state_at(ref, c)[SVector(1, 2, 3)]) for c in cands])]
     s = state_at(ref, τ)
     for _ in 1:maxiter
         d = r - SVector(s[1], s[2], s[3])
@@ -233,14 +253,21 @@ minimized over `horizon` revolutions by the backward Riccati recursion with
 
 and the first gain is applied at every epoch (receding horizon), `u = −K δx`.
 Weights are to be tuned on one seed set and reported on another.
+
+With `phase_free = false` (the default) the deviation is `δx = x − x_ref(t)`,
+so the controller also holds the phase along the orbit. With
+`phase_free = true` it is taken from the nearest point of the reference,
+`τ = nearest_epoch(ref, x, t)`, as for [`FloquetMode`](@ref): the same gain, but
+drift along the orbit is not counted as deviation and not paid for.
 """
 struct LinearQuadratic <: Controller
     phase::Float64
     gain::SMatrix{3,6,Float64,18}
+    phase_free::Bool
 end
 
 function LinearQuadratic(ref::ReferenceOrbit, phase::Real; horizon::Integer = 10,
-                         σ_r::Real, σ_v::Real, σ_u::Real)
+                         σ_r::Real, σ_v::Real, σ_u::Real, phase_free::Bool = false)
     horizon >= 1 || throw(ArgumentError("horizon must be at least 1"))
     A = Matrix(monodromy_at(ref, phase * ref.period))
     G = A * Matrix(B_VEL)
@@ -253,11 +280,12 @@ function LinearQuadratic(ref::ReferenceOrbit, phase::Real; horizon::Integer = 10
         P = Q + A' * P * A - A' * P * G * K
         P = (P + P') / 2
     end
-    return LinearQuadratic(Float64(phase), SMatrix{3,6}(K))
+    return LinearQuadratic(Float64(phase), SMatrix{3,6}(K), phase_free)
 end
 
 function command(c::LinearQuadratic, ref::ReferenceOrbit, t::Real, x::AbstractVector)
-    δx = SVector{6,Float64}(x) - state_at(ref, t)
+    τ = c.phase_free ? nearest_epoch(ref, x, t) : float(t)
+    δx = SVector{6,Float64}(x) - state_at(ref, τ)
     return -(c.gain * δx)
 end
 

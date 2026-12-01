@@ -26,12 +26,13 @@ The system constants (gravitational parameters and `l*`) are those of
 module HaloKeeping
 
 using LinearAlgebra
-using Random: AbstractRNG, randn
+using Random: AbstractRNG, Xoshiro, randn
+using Statistics: quantile, std
 using StaticArrays
 using OrdinaryDiffEqVerner
 using OrbitalMechanics: CR3BPSystem, EARTH_MOON, cr3bp_eom, cr3bp_jacobian
 import OrbitalMechanics: jacobi_constant, monodromy, stability_index
-using LiouvilleMixtures: nrho_9_2
+using LiouvilleMixtures: nrho_9_2, bootstrap, MCEstimate
 
 export SYSTEM, SECONDS_PER_DAY, SYNODIC_MONTH_DAYS
 export length_unit, time_unit, velocity_unit, acceleration_unit
@@ -52,11 +53,13 @@ export ProcessNoise, sample_process_acceleration, process_noise_cov, davis2017_s
 export B_VEL, Controller, NoControl, command, xz_crossing
 export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
 export OrbitTable, orbit_distance, simulate_noise_free
+export InjectedNavigation, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize
 
 include("units.jl")
 include("dynamics.jl")
 include("reference.jl")
 include("disturbances.jl")
 include("control.jl")
+include("montecarlo.jl")
 
 end # module

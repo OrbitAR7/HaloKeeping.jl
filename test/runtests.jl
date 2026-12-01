@@ -20,4 +20,6 @@ const REF = reference_orbit(seed = SEED)
     include("test_jpl_catalogue.jl")
     include("test_disturbances.jl")
     include("test_control.jl")
+    include("test_montecarlo.jl")
+    FULL_TESTS && include("test_literature_slow.jl")
 end

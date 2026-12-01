@@ -50,15 +50,42 @@ Controllers built so far, each tested without noise:
 - cancellation of the unstable Floquet mode;
 - finite-horizon linear-quadratic control.
 
-The first two do not hold the phase along the orbit; the third does, and it pays
-for it (see the derivations).
+The first two do not hold the phase along the orbit; the third can, or not. With
+its current placeholder weights it removes the whole deviation quickly and costs
+about ten times as much as the other two in the noise-free test, with or without
+holding phase (see the derivations).
 
-Planned: injected and filter-based navigation errors, linear covariance analysis,
-Monte Carlo, and Sobol sensitivity indices.
+A Monte Carlo harness follows the procedure of Davis et al. (2017), with injected
+navigation error and checkpointed, reproducible runs. Its comparison with their
+published costs is in `results/summary.md`.
+
+Planned: filter-based navigation errors, linear covariance analysis, and Sobol
+sensitivity indices.
 
 ## Findings
 
-None yet.
+Only the check against published results so far; the research questions are
+not yet answered.
+
+- **Agreement with Davis et al. (2017).** Annual ΔV of x-axis crossing control
+  agrees with their Table 7 (3233 km orbit, quiet spacecraft) within a factor of
+  two under either reading of their navigation "3σ" (1000 trials per case).
+  - Read as the length of the error vector, the agreement is within about 10%:
+    ratios 1.07 at low and 1.11 at medium navigation error. **This reading was
+    added after the per-axis results had been seen.**
+  - Read per axis (the reading chosen first), the ratios are 1.86 and 2.00, the
+    latter with an interval of 1.98 to 2.02, at the limit.
+  - Neither reading is taken as the verdict on its own.
+  - The cost rises 10.3 to 10.7 times from low to medium navigation error,
+    against 9.9 in the paper.
+  - The different force models and other assumption differences are tabulated in
+    `results/summary.md`.
+- **A failure mode of x-axis crossing targeting.** Over a 6.5-revolution
+  horizon the single-equation corrector can converge to a spurious 6 to 40 m/s
+  burn that meets the target on a different orbit. Without a guard, about 1% of
+  medium-error trials did so and were lost. The targeter now rejects converged
+  burns above 2 m/s and falls back to a shorter horizon, as the paper's procedure
+  does when a solve fails. No successful trial needed more than 0.84 m/s.
 
 ## Verification
 

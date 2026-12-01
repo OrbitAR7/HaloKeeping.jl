@@ -265,10 +265,14 @@ deviation obeys ``\delta\mathbf{x}_{k+1} = M(\delta\mathbf{x}_k + B\mathbf{u}_k)
 ``M = \Phi(\phi T + T, \phi T)``. This is time-invariant, so a finite-horizon
 Riccati recursion with ``A = M``, ``G = MB`` and weights from Bryson's rule gives
 one gain ``K``, applied as ``\mathbf{u} = -K\delta\mathbf{x}`` with ``\delta\mathbf{x} =
-\mathbf{x} - \mathbf{x}_\text{ref}(t)``. It is the only one of the three that also
-holds the phase. That costs ΔV the other two do not spend (29 mm/s against 2 to
-3 mm/s in the noise-free return from 1 km, 1 cm/s), so comparisons must say
-whether phase is held.
+\mathbf{x} - \mathbf{x}_\text{ref}(t)``. By default it also holds the phase; with
+`phase_free = true` the deviation is taken from the nearest point of the orbit,
+as for the Floquet controller. In the noise-free return from 1 km and 1 cm/s
+both versions cost about 29 mm/s, against 2 to 3 mm/s for the other two. Holding
+phase is not what costs: the Bryson weights used so far (10 km, 10 mm/s) remove
+the whole deviation within a few revolutions, including its centre and family
+components, which the other two leave alone. The weights are placeholders until
+they are tuned on held-out seeds.
 
 **Minimum maneuver.** With Davis et al.'s 0.15 cm/s threshold, corrections below it
 are skipped and the deviation grows by the unstable multiplier (×2.19 per
@@ -276,3 +280,55 @@ revolution) until one exceeds it. Even from round-off alone this gives a limit
 cycle: a 2 mm/s burn about every 8 revolutions after the first 23, about 10 mm/s
 per year. The threshold is a nonlinearity that linear covariance analysis cannot
 represent.
+
+## Monte Carlo of the closed loop
+
+Each trial draws from its own `Xoshiro(seed)` in a fixed order, so results do
+not depend on threading, and every configuration uses the same seeds (common
+random numbers). Following Davis et al. (AAS 17-269, p. 11), a trial:
+
+1. disperses the initial state at apolune by the insertion error;
+2. draws the reflectivity error once;
+3. at each apolune crossing of the spacecraft, computes the command from the
+   true state with the nominal force model;
+4. displaces the spacecraft by a navigation error (or, in the knowledge-error
+   variant, shows the controller ``\mathbf{x} + \mathbf{e}`` and leaves the
+   spacecraft alone);
+5. skips the burn if it is below 0.15 cm/s, otherwise executes it with an
+   execution error;
+6. draws the area error and propagates under the truth SRP to the next apolune
+   crossing.
+
+Maneuvers follow the spacecraft's own apolune crossings, not the reference's
+clock. Controllers that do not hold phase let the spacecraft drift along the
+orbit, by half a revolution within a year at medium navigation error. On the
+reference clock the "apolune" maneuvers then fall near perilune and the
+targeter aims at the wrong crossing; that is what made a first version of the
+harness fail. Annual ΔV is the total commanded ΔV divided by the time flown.
+Summary statistics carry percentile-bootstrap intervals (2000 replicates).
+
+**Two readings of the published errors.** Davis et al. give navigation errors as
+"3σ knowledge error of 1 km in position and 1 cm/s in velocity". Read per axis,
+the per-axis 1σ is 1/3 km. Read as the length of the error vector, it is
+``1/(3\sqrt{3})`` km. The per-axis reading was chosen first (their linear budget
+lists errors per component); at low navigation error it gives about twice the
+paper's annual cost. The vector reading was added afterwards and is reported
+alongside; neither replaces the other. Because the cost at low error scales
+linearly with the navigation σ, the two differ by ``\sqrt{3}``. The fixed
+execution error is likewise read two ways (fixed magnitude in a random
+direction, per Table 2; or Gaussian, per the linear covariance text). It makes
+almost no difference here, as their own budget (Table 5) suggests.
+
+**Spurious targeting solutions.** The x-axis crossing corrector solves one
+equation in three unknowns over 6.5 revolutions, through six perilune passages.
+That equation has roots far from the small correction wanted. A burn of several
+metres per second can put the spacecraft on a quite different orbit that also
+meets the target x-velocity at some crossing. In the Davis et al. comparison at
+medium navigation error (per-axis reading), 9 and 12 of 1000 trials (and 26 of
+1000 with knowledge error) accepted such a root, of 6.5 to 40 m/s. The next
+apolune then came about 1.27 periods later, and the trial was lost. No trial
+that stayed on the orbit ever commanded more than 0.84 m/s. The controller
+therefore rejects a converged burn above `max_dv` (2 m/s by default) and falls
+back to a shorter horizon, as Davis et al. do when the corrector fails. Rerun
+with the guard, all 47 affected trials stay on the orbit, and the trials that
+never reached the guard are unchanged.

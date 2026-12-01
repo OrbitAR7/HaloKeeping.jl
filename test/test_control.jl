@@ -42,6 +42,10 @@ using LinearAlgebra, StaticArrays, Random
         @test abs(xc[4] - state_at(REF, 6.5T)[4]) < 1e-10
         # With too few iterations at every horizon the corrector gives up loudly.
         @test_throws ErrorException command(XAxisCrossing(maxiter = 1), REF, 0.0, x)
+        # A converged solution larger than max_dv is rejected at every horizon
+        # (here the genuine 2.1 mm/s correction, against a 1 mm/s bound).
+        @test_throws ErrorException command(XAxisCrossing(max_dv = from_mm_per_s(1.0)), REF, 0.0, x)
+        @test command(XAxisCrossing(max_dv = from_mm_per_s(3.0)), REF, 0.0, x) ≈ u
         # Floquet mode: the impulse removes the unstable coordinate (linear,
         # exact up to round-off).
         uf = command(FloquetMode(), REF, 0.0, x)
