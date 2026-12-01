@@ -24,5 +24,5 @@ SRP. The LQ weights were tuned on seeds 1001 to 1200 (next table).
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 0 of 1000 | 0.683 [0.678, 0.689] | 0.678 | 0.927 [0.910, 0.952] | 116 |
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0 of 1000 | 1.178 [1.152, 1.206] | 1.084 | 2.289 [2.118, 2.862] | 80 |
 
-*commit 246a3f2+dirty; Julia 1.12.3, 6 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 69 s for 0 trials run now, 104400 more loaded from checkpoints; 2026-12-01 21:21*
+*commit 7568d7f; Julia 1.12.3, 8 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 4090 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-01 22:58*
 

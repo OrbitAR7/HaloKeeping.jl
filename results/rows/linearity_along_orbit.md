@@ -75,5 +75,5 @@ at 0.5.
 - s = 3: nowhere over the revolution; largest difference 1.6% at phase 0.525.
 - s = 10: phase 0.500 (3249 km from the Moon); largest difference 14% at phase 0.500.
 
-*commit 246a3f2+dirty; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 10000s+1 to 10000s+4000; run time 5 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-01 21:45*
+*commit 7568d7f; Julia 1.12.3, 8 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 10000s+1 to 10000s+4000; run time 5 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-01 21:49*
 
