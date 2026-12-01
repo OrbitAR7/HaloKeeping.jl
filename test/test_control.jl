@@ -6,9 +6,8 @@ using LinearAlgebra, StaticArrays, Random
     LQ = LinearQuadratic(REF, 0.0; σ_r = from_km(10.0), σ_v = from_mm_per_s(10.0), σ_u = from_mm_per_s(10.0))
     CONTROLLERS = (("x-axis crossing", XAxisCrossing()), ("Floquet mode", FloquetMode()), ("linear-quadratic", LQ))
 
-    # Injected deviation: 1 km in position and 10 mm/s in velocity, random directions.
-    rng = MersenneTwister(5)
-    δ = SVector{6}(vcat(from_km(1.0) * normalize(randn(rng, 3)), from_mm_per_s(10.0) * normalize(randn(rng, 3))))
+    # Injected deviation: 1 km in position and 10 mm/s in velocity (fixed directions, runtests.jl).
+    δ = DEVIATION
 
     @testset "building blocks" begin
         # xz-plane crossing: from apolune, the next crossing is perilune at T/2.
@@ -43,9 +42,10 @@ using LinearAlgebra, StaticArrays, Random
         # With too few iterations at every horizon the corrector gives up loudly.
         @test_throws ErrorException command(XAxisCrossing(maxiter = 1), REF, 0.0, x)
         # A converged solution larger than max_dv is rejected at every horizon
-        # (here the genuine 2.1 mm/s correction, against a 1 mm/s bound).
+        # (here the genuine 3.7 mm/s correction, against a 1 mm/s bound); a
+        # 10 mm/s bound accepts it.
         @test_throws ErrorException command(XAxisCrossing(max_dv = from_mm_per_s(1.0)), REF, 0.0, x)
-        @test command(XAxisCrossing(max_dv = from_mm_per_s(3.0)), REF, 0.0, x) ≈ u
+        @test command(XAxisCrossing(max_dv = from_mm_per_s(10.0)), REF, 0.0, x) ≈ u
         # Floquet mode: the impulse removes the unstable coordinate (linear,
         # exact up to round-off).
         uf = command(FloquetMode(), REF, 0.0, x)
@@ -96,7 +96,7 @@ using LinearAlgebra, StaticArrays, Random
         #   (ten times the initial offset; measured 3.1 km at most).
         # - Back: after a year the distance is below the initial 1 km.
         # - Settled: the ΔV of the last five revolutions is below 10% of the
-        #   first burn (measured 5% for x-axis crossing, which keeps trimming
+        #   first burn (measured 6% for x-axis crossing, which keeps trimming
         #   towards a target 6.5 revolutions ahead, and under 0.1% for the other two).
         for (name, c) in CONTROLLERS
             r = simulate_noise_free(REF, c, δ; table = TABLE)
@@ -106,20 +106,21 @@ using LinearAlgebra, StaticArrays, Random
             @test to_km(r.distance[end]) < 1
             @test sum(norm, r.dv[end-4:end]) < 0.1 * norm(r.dv[1])
             # Regression values of this noise-free case (mm/s), to catch changes.
-            name == "x-axis crossing" && @test total ≈ 3.263 rtol = 1e-3
-            name == "Floquet mode" && @test total ≈ 2.127 rtol = 1e-3
-            name == "linear-quadratic" && @test total ≈ 29.25 rtol = 1e-3
+            name == "x-axis crossing" && @test total ≈ 5.911 rtol = 1e-3
+            name == "Floquet mode" && @test total ≈ 3.762 rtol = 1e-3
+            name == "linear-quadratic" && @test total ≈ 26.18 rtol = 1e-3
         end
         # Only the linear-quadratic controller holds the phase: its deviation from
         # the reference at the same time returns to zero, while the other two
-        # leave a drift along the orbit (about 110 km after a year here).
+        # leave a drift along the orbit (about 90 km after a year here).
         rl = simulate_noise_free(REF, LQ, δ; table = TABLE)
         @test to_km(rl.deviation[end]) < 1e-3
         rx = simulate_noise_free(REF, XAxisCrossing(), δ; table = TABLE)
         @test to_km(rx.deviation[end]) > 50
-        # The phase-locked Floquet variant keeps paying for that drift.
+        # The phase-locked Floquet variant keeps paying for that drift: 22.6
+        # against 3.8 mm/s over the year (6 times; bound 4 times).
         rs = simulate_noise_free(REF, FloquetMode(phase_free = false), δ; table = TABLE)
-        @test sum(norm, rs.dv) > 10 * sum(norm, simulate_noise_free(REF, FloquetMode(), δ; table = TABLE).dv)
+        @test sum(norm, rs.dv) > 4 * sum(norm, simulate_noise_free(REF, FloquetMode(), δ; table = TABLE).dv)
     end
 
     @testset "without control the orbit is lost" begin

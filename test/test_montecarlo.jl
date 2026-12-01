@@ -108,16 +108,15 @@ using LinearAlgebra, StaticArrays, Random, Statistics
         @test command(lq, REF, 0.0, x) ≈ -(lq.gain * (x - state_at(REF, τ))) rtol = 1e-9
         # The nearest epoch is found even half a period from the guess.
         @test nearest_epoch(REF, state_at(REF, 0.45T), 0.0) ≈ 0.45T atol = 1e-9
-        # From the noise-free 1 km / 10 mm/s start it returns to the orbit at
-        # about the same cost as the phase-holding gain (29.25 mm/s): with these
-        # weights the cost is in removing the whole deviation quickly, not in
-        # holding phase (regression value 29.45 mm/s).
-        rng = MersenneTwister(5)
-        δ = SVector{6}(vcat(from_km(1.0) * normalize(randn(rng, 3)), from_mm_per_s(10.0) * normalize(randn(rng, 3))))
+        # From the noise-free 1 km / 10 mm/s start it returns to the orbit for
+        # 22.15 mm/s (regression value), against 26.18 mm/s for the
+        # phase-holding gain: with these weights most of the cost is in removing
+        # the whole deviation quickly, not in holding phase.
+        δ = DEVIATION
         r = simulate_noise_free(REF, lq, δ; table = TABLE)
         @info "phase-free linear-quadratic, noise-free return" total_mm_s = to_mm_per_s(sum(norm, r.dv)) final_distance_km = to_km(r.distance[end])
         @test to_km(maximum(r.distance)) < 10
         @test to_km(r.distance[end]) < 1
-        @test to_mm_per_s(sum(norm, r.dv)) ≈ 29.45 rtol = 1e-3
+        @test to_mm_per_s(sum(norm, r.dv)) ≈ 22.15 rtol = 1e-3
     end
 end

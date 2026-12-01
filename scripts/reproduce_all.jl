@@ -6,7 +6,7 @@
 # Each script can also be run on its own. Long Monte Carlo runs checkpoint to
 # scripts/checkpoints/ and resume when rerun.
 
-const SCRIPTS = ["literature_comparison.jl"]
+const SCRIPTS = ["literature_comparison.jl", "linear_covariance.jl"]
 
 for s in SCRIPTS
     @info "running $s"

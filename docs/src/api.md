@@ -108,3 +108,14 @@ run_trial
 run_monte_carlo
 summarize
 ```
+
+## Linear covariance analysis
+
+```@docs
+section_projection
+linear_gain
+expected_norm
+lincov_recursion
+lincov
+lincov_samples
+```

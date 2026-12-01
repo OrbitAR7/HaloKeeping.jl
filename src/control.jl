@@ -200,7 +200,8 @@ With `phase_free = true` the deviation is taken from the nearest point of the
 reference, `τ = nearest_epoch(ref, x, t)`, rather than from `x_ref(t)`. Drift
 along the orbit is then not counted as deviation; measured at the same time, it
 grows without bound under this controller and its nonlinear part leaks into `c`
-(about 2 mm/s per revolution after a year, from a 1 km, 1 cm/s start).
+(in the noise-free test from 1 km and 1 cm/s, 22.6 mm/s over a year against
+3.8 mm/s for the phase-free version).
 """
 Base.@kwdef struct FloquetMode <: Controller
     phase_free::Bool = true

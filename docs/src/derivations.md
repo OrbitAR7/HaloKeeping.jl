@@ -255,10 +255,10 @@ with the least ``|\mathbf{u}|`` solves ``\mathbf{w}_u^\mathsf{T}(\delta\mathbf{x
 nearest point of the reference, ``\tau^* = \arg\min_\tau |\mathbf{r} -
 \mathbf{r}_\text{ref}(\tau)|``, not from ``\mathbf{x}_\text{ref}(t)``. This matters.
 Without control of phase, the deviation measured at the same time grows linearly
-with the drift along the orbit (about 110 km in a year after a 1 km, 1 cm/s
-start). Its nonlinear part then leaks into ``c``: the phase-locked version keeps
-spending about 2 mm/s per revolution, the phase-free one stops after the first
-burn.
+with the drift along the orbit (about 90 km in a year after a 1 km, 1 cm/s
+start). Its nonlinear part then leaks into ``c``: over the year the phase-locked
+version spends 22.6 mm/s, still about 0.9 mm/s per revolution at the end, while
+the phase-free one spends 3.8 mm/s, nearly all in its first burn.
 
 **Linear-quadratic control.** With one impulse per revolution at phase ``\phi``, the
 deviation obeys ``\delta\mathbf{x}_{k+1} = M(\delta\mathbf{x}_k + B\mathbf{u}_k)``, with
@@ -268,10 +268,14 @@ one gain ``K``, applied as ``\mathbf{u} = -K\delta\mathbf{x}`` with ``\delta\mat
 \mathbf{x} - \mathbf{x}_\text{ref}(t)``. By default it also holds the phase; with
 `phase_free = true` the deviation is taken from the nearest point of the orbit,
 as for the Floquet controller. In the noise-free return from 1 km and 1 cm/s
-both versions cost about 29 mm/s, against 2 to 3 mm/s for the other two. Holding
-phase is not what costs: the Bryson weights used so far (10 km, 10 mm/s) remove
-the whole deviation within a few revolutions, including its centre and family
-components, which the other two leave alone. The weights are placeholders until
+(the fixed test deviation) the phase-holding version costs 26.2 mm/s and the
+phase-free one 22.2 mm/s, against 3.8 and 5.9 mm/s for the other two. Holding
+phase accounts for the smaller part of the difference. Most of it is the Bryson
+weights used so far (10 km, 10 mm/s), which remove the whole deviation within a
+few revolutions, including its centre and family components, which the other
+two leave alone. (With a different deviation drawn earlier the two LQ versions
+cost 29.3 and 29.5 mm/s, so the split depends on the direction of the
+deviation.) The weights are placeholders until
 they are tuned on held-out seeds.
 
 **Minimum maneuver.** With Davis et al.'s 0.15 cm/s threshold, corrections below it
@@ -332,3 +336,62 @@ therefore rejects a converged burn above `max_dv` (2 m/s by default) and falls
 back to a shorter horizon, as Davis et al. do when the corrector fails. Rerun
 with the guard, all 47 affected trials stay on the orbit, and the trials that
 never reached the guard are unchanged.
+
+## Linear covariance analysis
+
+**State and timing.** The dispersion ``\delta\mathbf{x}`` is the deviation from the
+reference at the apolune crossing of the xz-plane, just before the maneuver. In
+the Monte Carlo the spacecraft maneuvers at its own crossing, not at a fixed
+time. A deviation at fixed time maps to the crossing by ``\Pi = I -
+\mathbf{f}\mathbf{e}_2^\mathsf{T}/f_2``, because the crossing moves by ``\delta\tau =
+-\delta y/\dot y``. From one crossing to the next, ``\delta\mathbf{x} \leftarrow \Pi
+M \delta\mathbf{x}``, with ``M`` the monodromy matrix from apolune. ``\Pi\mathbf{f} =
+0``: drift along the orbit is not a dispersion here.
+
+**Linear gains.** Each controller is linearized as ``\mathbf{u} = -K\delta\mathbf{x}``.
+For x-axis crossing control, with ``\mathbf{g}`` the gradient of the crossing
+x-velocity ``h`` periods ahead (including the shift of the crossing time) and
+``\mathbf{g}_u = B^\mathsf{T}\mathbf{g}``, the minimum-norm correction is
+``K = \mathbf{g}_u\mathbf{g}^\mathsf{T}/|\mathbf{g}_u|^2``. For the Floquet controller
+``K = \mathbf{w}_v\mathbf{w}_u^\mathsf{T}/|\mathbf{w}_v|^2``. For phase-free LQ it is
+its gain times the projection that removes motion along the orbit. All three
+satisfy ``K\mathbf{f} = 0``. The x-axis crossing gain reproduces the nonlinear
+corrector's command for a 1e-7 deviation to 4e-6 relative.
+
+**Recursion.** With navigation error ``\mathbf{e} \sim N(0, R)`` and execution error
+covariance ``W``, in Davis et al.'s procedure (the error displaces the
+spacecraft after targeting)
+
+```math
+U = KPK^\mathsf{T}, \qquad
+P^+ = (I - BK)P(I - BK)^\mathsf{T} + R + BWB^\mathsf{T}, \qquad
+P \leftarrow \Pi(MP^+M^\mathsf{T} + Q)\Pi^\mathsf{T},
+```
+
+and for a knowledge error ``U = K(P + R)K^\mathsf{T}`` and ``P^+ = (I - BK)P(I -
+BK)^\mathsf{T} + BKRK^\mathsf{T}B^\mathsf{T} + BWB^\mathsf{T}``. ``Q`` is the
+covariance a white acceleration adds over one revolution. For the Gates model,
+``W = \sigma_3^2 I + \sigma_2^2 U + \sigma_4^2(\operatorname{tr}U\,I - U) + (\sigma_1^2 -
+\sigma_3^2)\mathbb{E}[\hat{\mathbf{u}}\hat{\mathbf{u}}^\mathsf{T}]``. The last term
+vanishes for an isotropic fixed part and is otherwise approximated by
+``U/\operatorname{tr}U``.
+
+**From covariance to ΔV.** Each ``\mathbf{u}_k`` is zero-mean Gaussian with covariance
+``U_k``, so the mean annual ΔV is ``\sum_k \mathbb{E}|\mathbf{u}_k|``, exactly, with
+
+```math
+\mathbb{E}|\mathbf{u}| = \sqrt{2/\pi}\int_0^\infty \frac{1 - \prod_i (1 + \lambda_i s^2)^{-1/2}}{s^2}\,ds
+```
+
+(``\lambda_i`` the eigenvalues of ``U``). The integral follows from ``\sqrt{Q} =
+(2\sqrt\pi)^{-1}\int_0^\infty(1 - e^{-tQ})t^{-3/2}dt`` and the moment generating
+function of a sum of scaled chi-square variables. The annual sum is a sum of
+correlated norms, so its 99th percentile has no closed form; it is taken from
+runs of the linearized loop (`lincov_samples`). ``\mathbb{E}|\mathbf{u}|`` does not
+add across error sources, but ``\mathbb{E}|\mathbf{u}|^2 = \operatorname{tr}U`` does,
+because covariances from independent sources add. The budget by source reports
+both.
+
+**What the linear model leaves out:** the minimum-maneuver threshold, the
+fallback horizons and the 2 m/s guard, SRP (except as process noise), and
+everything that grows with the size of the dispersion.

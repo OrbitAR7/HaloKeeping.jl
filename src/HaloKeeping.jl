@@ -54,6 +54,7 @@ export B_VEL, Controller, NoControl, command, xz_crossing
 export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
 export OrbitTable, orbit_distance, simulate_noise_free
 export InjectedNavigation, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize
+export section_projection, linear_gain, expected_norm, lincov_recursion, lincov, lincov_samples
 
 include("units.jl")
 include("dynamics.jl")
@@ -61,5 +62,6 @@ include("reference.jl")
 include("disturbances.jl")
 include("control.jl")
 include("montecarlo.jl")
+include("lincov.jl")
 
 end # module

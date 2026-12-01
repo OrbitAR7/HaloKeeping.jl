@@ -52,15 +52,20 @@ Controllers built so far, each tested without noise:
 
 The first two do not hold the phase along the orbit; the third can, or not. With
 its current placeholder weights it removes the whole deviation quickly and costs
-about ten times as much as the other two in the noise-free test, with or without
-holding phase (see the derivations).
+four to seven times as much as the other two in the noise-free test, whether or
+not it holds phase (see the derivations).
 
 A Monte Carlo harness follows the procedure of Davis et al. (2017), with injected
 navigation error and checkpointed, reproducible runs. Its comparison with their
 published costs is in `results/summary.md`.
 
-Planned: filter-based navigation errors, linear covariance analysis, and Sobol
-sensitivity indices.
+Linear covariance analysis of the same loop: the dispersion is propagated
+between apolune crossings with the monodromy matrix and each controller's
+linearized gain, and gives the exact mean of the annual ΔV for the
+linear-Gaussian model and a budget by error source. It is checked against the
+nonlinear Monte Carlo as the navigation error grows (`results/summary.md`).
+
+Planned: filter-based navigation errors and Sobol sensitivity indices.
 
 ## Findings
 
