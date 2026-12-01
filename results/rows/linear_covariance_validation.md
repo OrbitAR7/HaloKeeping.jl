@@ -26,5 +26,5 @@ prediction (ratio 1.000, interval 0.993 to 1.007), within the 10% required.
 medium level, the Monte Carlo mean is 5.9% above the linear one. The 99th percentile departs
 first and further: it is within 2% up to s = 3 and 29% above the linear value at s = 10.
 
-*commit f1aa72a+dirty; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 19 s for 0 trials run now, 5000 more loaded from checkpoints; 2026-12-01 20:05*
+*commit 246a3f2; Julia 1.12.3, 6 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 1792 s for 5000 trials run now, 0 more loaded from checkpoints; 2026-12-01 21:03*
 

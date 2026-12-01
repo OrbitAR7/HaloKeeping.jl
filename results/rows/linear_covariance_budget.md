@@ -34,5 +34,5 @@ like with like; the navigation rows compare only the pattern.
 | SRP | 0.001 | 0.0% | 0.001 | 0.0% | 0.01 |
 | all of the above together | 0.355 | 100% | 0.205 | 100% | (no quiet-only total given) |
 
-*commit f1aa72a+dirty; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 6 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-01 20:05*
+*commit 246a3f2; Julia 1.12.3, 6 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 6 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-01 21:04*
 
