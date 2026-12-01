@@ -1,4 +1,5 @@
 [deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 HaloKeeping = "13c62657-f6e0-4d6d-a394-5f7a1053a689"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"

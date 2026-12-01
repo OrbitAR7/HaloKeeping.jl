@@ -1,0 +1,185 @@
+# Figures for the README, drawn from the result tables in results/rows/, so every
+# plotted number is one that appears in results/summary.md. Run after the
+# experiment scripts:
+#
+#   julia --project=scripts scripts/figures.jl
+#
+# Writes PNG and PDF files to results/figures/.
+
+using CairoMakie
+using Printf
+
+const ROOT = normpath(joinpath(@__DIR__, ".."))
+const ROWS = joinpath(ROOT, "results", "rows")
+const FIGS = joinpath(ROOT, "results", "figures")
+mkpath(FIGS)
+
+# Okabe-Ito colours, distinguishable with the common forms of colour blindness;
+# markers and line styles also differ, so the figures read in greyscale.
+const BLUE, VERMILION, GREEN, PURPLE, ORANGE, BLACK =
+    colorant"#0072B2", colorant"#D55E00", colorant"#009E73", colorant"#CC79A7", colorant"#E69F00", colorant"#000000"
+
+set_theme!(Theme(fontsize = 13, Axis = (xgridvisible = false, ygridstyle = :dot, ygridcolor = (:black, 0.15))))
+
+# -----------------------------------------------------------------------------
+# Reading the markdown tables
+# -----------------------------------------------------------------------------
+
+"""Rows of the markdown table whose header line starts with `header`, in the
+part of `file` after the line `after` (if given), as Dicts keyed by column."""
+function read_table(file, header; after = nothing)
+    lines = readlines(joinpath(ROWS, file))
+    start = after === nothing ? 1 : findfirst(l -> startswith(l, after), lines)
+    start === nothing && error("$file: no line starting with $after")
+    h = findnext(l -> startswith(l, header), lines, start)
+    h === nothing && error("$file: no table starting with $header")
+    cells(l) = strip.(split(strip(l), "|")[2:end-1])
+    cols = cells(lines[h])
+    out = Dict{String,String}[]
+    for l in lines[h+2:end]
+        startswith(l, "|") || break
+        push!(out, Dict(zip(cols, cells(l))))
+    end
+    return out
+end
+
+"`\"0.350 [0.348, 0.353]\"` → (0.350, 0.348, 0.353)"
+function ci(s)
+    m = match(r"^([-\d.eE+]+)\s*\[([-\d.eE+]+),\s*([-\d.eE+]+)\]", s)
+    m === nothing && error("not a value with an interval: $s")
+    return parse.(Float64, (m[1], m[2], m[3]))
+end
+
+num(s) = parse(Float64, first(split(s)))
+
+# -----------------------------------------------------------------------------
+# Annual ΔV by controller and error set
+# -----------------------------------------------------------------------------
+
+function controller_figure()
+    rows = read_table("controller_distributions.md", "| error set | controller")
+    sets = unique(r["error set"] for r in rows)
+    ctrls = unique(r["controller"] for r in rows)
+    lit = read_table("literature_comparison.md", "| navigation |")
+    davis = Dict{String,Tuple{Float64,Float64}}()
+    vector = Dict{String,Any}()     # x-axis crossing in Davis's setup, errors read as vector length
+    for r in lit
+        r["navigation mode"] == "truth displaced (paper)" || continue
+        r["fixed execution error"] == "Gaussian, 0.1 mm/s per axis" || continue
+        key = startswith(r["navigation"], "low") ? sets[1] : sets[2]
+        m = match(r"([\d.]+) \(([\d.]+)\)", r["Davis mean (σ)"])
+        davis[key] = (parse(Float64, m[1]), parse(Float64, m[2]))
+        if r["reading of navigation 3σ"] == "3σ of the vector length"
+            vector[key] = (mean = ci(r["mean [95% CI]"]), p99 = ci(r["p99 [95% CI]"])[1])
+        end
+    end
+
+    labels = ["Davis 2017 low\n(1 km, 1 cm/s)", "Davis 2017 medium\n(10 km, 10 cm/s)", "Davis 2022 Gateway\nbaseline"]
+    colours = [BLUE, GREEN, VERMILION, PURPLE]
+    markers = [:circle, :rect, :utriangle, :diamond]
+    fig = Figure(size = (820, 460))
+    ax = Axis(fig[1, 1]; yscale = log10, ylabel = "annual ΔV (m/s per year)",
+              xticks = (1:length(sets), labels), yticks = [0.2, 0.3, 0.5, 1, 2, 3, 5],
+              ytickformat = vs -> [@sprintf("%g", v) for v in vs],
+              title = "Annual stationkeeping ΔV on the 9:2 NRHO, 1000 trials per case")
+    off = range(-0.27, 0.27; length = length(ctrls))
+    for (j, c) in enumerate(ctrls), (i, s) in enumerate(sets)
+        r = only(filter(x -> x["error set"] == s && x["controller"] == c, rows))
+        m, lo, hi = ci(r["mean [95% CI]"])
+        p = ci(r["p99 [95% CI]"])[1]
+        x = i + off[j]
+        rangebars!(ax, [x], [lo], [hi]; color = colours[j], whiskerwidth = 6)
+        scatter!(ax, [x], [m]; color = colours[j], marker = markers[j], markersize = 11,
+                 label = i == 1 ? c : nothing)
+        scatter!(ax, [x], [p]; color = :white, strokecolor = colours[j], strokewidth = 1.5,
+                 marker = markers[j], markersize = 9)
+    end
+    for (i, s) in enumerate(sets)
+        haskey(davis, s) || continue
+        d, σ = davis[s]
+        x = i + 0.40
+        rangebars!(ax, [x], [d - σ], [d + σ]; color = BLACK, whiskerwidth = 6)
+        scatter!(ax, [x], [d]; color = BLACK, marker = :star5, markersize = 13,
+                 label = i == 1 ? "Davis et al. 2017, Table 7 (mean ± σ)" : nothing)
+        v = vector[s]
+        xv = i + 0.52
+        rangebars!(ax, [xv], [v.mean[2]], [v.mean[3]]; color = BLACK, whiskerwidth = 6)
+        scatter!(ax, [xv], [v.mean[1]]; color = :gray45, strokecolor = BLACK, strokewidth = 1.2,
+                 marker = :hexagon, markersize = 12,
+                 label = i == 1 ? "x-axis crossing, Davis setup with SRP, errors read as vector length" : nothing)
+        scatter!(ax, [xv], [v.p99]; color = :white, strokecolor = BLACK, strokewidth = 1.5,
+                 marker = :hexagon, markersize = 10)
+    end
+    scatter!(ax, [NaN], [NaN]; color = :white, strokecolor = :gray30, strokewidth = 1.5, label = "99th percentile (open)")
+    axislegend(ax; position = :lt, framevisible = false, labelsize = 11, rowgap = 0)
+    xlims!(ax, 0.5, length(sets) + 0.62)
+    save(joinpath(FIGS, "annual_dv_by_controller.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "annual_dv_by_controller.pdf"), fig)
+end
+
+# -----------------------------------------------------------------------------
+# Linear covariance analysis against Monte Carlo, by dispersion size
+# -----------------------------------------------------------------------------
+
+function lincov_size_figure()
+    rows = read_table("linear_covariance_validation.md", "| s |")
+    s = [num(r["s"]) for r in rows]
+    mean_ratio = [ci(r["Monte Carlo / linear"]) for r in rows]
+    p99 = [ci(r["Monte Carlo p99 [95% CI]"]) ./ num(r["linear p99"]) for r in rows]
+    fig = Figure(size = (620, 400))
+    ax = Axis(fig[1, 1]; xscale = log10, xlabel = "navigation and insertion error s, in multiples of Davis et al.'s low level",
+              ylabel = "Monte Carlo / linear prediction", xticks = (s, [@sprintf("%g", v) for v in s]),
+              title = "Linear covariance analysis against 1000-trial Monte Carlo")
+    band!(ax, [0.07, 14], [0.9, 0.9], [1.1, 1.1]; color = (:gray, 0.15))
+    hlines!(ax, [1.0]; color = :gray40, linestyle = :dash)
+    for (vals, col, mk, ls, lab) in ((mean_ratio, BLUE, :circle, :solid, "mean annual ΔV"),
+                                     (p99, VERMILION, :utriangle, :dash, "99th percentile"))
+        lines!(ax, s, first.(vals); color = col, linestyle = ls)
+        rangebars!(ax, s, getindex.(vals, 2), getindex.(vals, 3); color = col, whiskerwidth = 6)
+        scatter!(ax, s, first.(vals); color = col, marker = mk, markersize = 10, label = lab)
+    end
+    text!(ax, 0.08, 1.085; text = "±10%", fontsize = 11, color = :gray30)
+    xlims!(ax, 0.07, 14)
+    axislegend(ax; position = :lt, framevisible = false)
+    save(joinpath(FIGS, "linear_vs_monte_carlo_by_size.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "linear_vs_monte_carlo_by_size.pdf"), fig)
+end
+
+# -----------------------------------------------------------------------------
+# Linearity along the orbit
+# -----------------------------------------------------------------------------
+
+function along_orbit_figure()
+    fig = Figure(size = (760, 420))
+    ax = Axis(fig[1, 1]; xlabel = "phase after apolune (fraction of the period)",
+              ylabel = "RMS spread: Monte Carlo / linear",
+              title = "Where linear propagation of the dispersion departs along the orbit")
+    vlines!(ax, [0.5]; color = :gray60, linestyle = :dot)
+    text!(ax, 0.51, 1.04; text = "perilune", fontsize = 11, color = :gray30)
+    hlines!(ax, [1.0]; color = :gray40, linestyle = :dash)
+    styles = Dict(1.0 => (GREEN, :circle), 3.0 => (BLUE, :rect), 10.0 => (VERMILION, :utriangle))
+    for s in (1.0, 3.0, 10.0)
+        rows = read_table("linearity_along_orbit.md", "| phase |"; after = @sprintf("**s = %.0f.**", s))
+        ph = [num(r["phase"]) for r in rows]
+        col, mk = styles[s]
+        v = [num(r["MC/linear v"]) for r in rows]
+        p = [num(r["MC/linear r"]) for r in rows]
+        scatterlines!(ax, ph, v; color = col, marker = mk, markersize = 8,
+                      label = @sprintf("s = %g, velocity", s))
+        lines!(ax, ph, p; color = col, linestyle = :dash, label = @sprintf("s = %g, position", s))
+        if s == 10.0
+            so = [num(r["2nd/linear v"]) for r in rows]
+            lines!(ax, ph, so; color = BLACK, linestyle = :dot, label = "s = 10, velocity, second order")
+        end
+    end
+    xlims!(ax, 0, 1.02)
+    Legend(fig[1, 2], ax, "s = navigation and insertion error,\nin multiples of Davis et al.'s\nlow level"; framevisible = false,
+           labelsize = 11, titlesize = 11, titlefont = :regular)
+    save(joinpath(FIGS, "linearity_along_orbit.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "linearity_along_orbit.pdf"), fig)
+end
+
+controller_figure()
+lincov_size_figure()
+along_orbit_figure()
+@info "figures written" dir = FIGS files = readdir(FIGS)

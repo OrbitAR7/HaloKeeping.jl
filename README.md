@@ -7,9 +7,25 @@ Closed-loop stationkeeping on the Earth-Moon 9:2 near-rectilinear halo orbit
 is validated against nonlinear Monte Carlo, and annual ΔV is attributed to its
 sources.
 
-**Status: under construction.** The unit system, the reference orbit, the error
-and disturbance models and three controllers exist so far. There are no stationkeeping results yet, and nothing below should be read
-as a finding.
+![Annual ΔV by controller and error set](results/figures/annual_dv_by_controller.png)
+
+*Mean annual ΔV (filled) and 99th percentile (open) of four stationkeeping
+controllers under three published error sets, 1000 Monte Carlo trials each (95%
+intervals are smaller than most markers). The coloured points omit solar
+radiation pressure and read Davis et al.'s navigation errors per axis. Stars are
+Davis et al.'s (2017) Monte Carlo means ± σ. The grey hexagons beside them are
+x-axis crossing in their setup, with solar radiation pressure, reading their
+errors as the length of the error vector: within 7% and 11% of their means.*
+
+**Status: work in progress.** Done:
+- the reference orbit;
+- the error and disturbance models;
+- three controllers;
+- a Monte Carlo harness checked against published costs;
+- linear covariance analysis checked against Monte Carlo.
+
+Not done yet: a navigation filter in the loop, the variance-based attribution of
+annual ΔV, and the study of burn and measurement placement.
 
 ## Problems
 
@@ -94,12 +110,18 @@ axis unless stated.
   - Cancelling only the unstable Floquet mode costs the same as x-axis crossing
     at low error and for the Gateway set (ratios 1.00), and less at medium error
     (x-axis over Floquet 1.06 in mean, 1.30 at p99).
+  - Source: `scripts/controller_comparison.jl`; the rows "Annual ΔV by controller
+    and error set", "x-axis crossing against tuned linear-quadratic control" and
+    "… with and without the minimum maneuver" in `results/summary.md`; the
+    figure at the top.
 - **Holding phase is cheap without desaturations and expensive with them.**
   - The phase-holding LQ costs within 0.4% of the phase-free one at low error
     and 7% more at medium error.
   - With the four desaturation impulses per revolution of the Gateway baseline,
     it costs 1.73 times as much (1.18 against 0.68 m/s per year), with a 99th
     percentile of 2.29 m/s against 0.93.
+  - Source: `scripts/controller_comparison.jl`, row "Annual ΔV by controller and
+    error set", and the figure at the top.
 - **Linear covariance analysis holds for the mean, and fails first in the tail
   and at perilune.**
   - Against nonlinear Monte Carlo of x-axis crossing, its mean annual ΔV agrees
@@ -117,6 +139,28 @@ axis unless stated.
   - Per error source, the linear budget has the pattern of Davis et al.'s
     Table 5: navigation velocity error dominates, the x component most (65% of
     Σ E|u|²).
+  - Source: `scripts/linear_covariance.jl`, rows "Linear covariance analysis
+    against Monte Carlo, by size of the navigation error" and "Budget of annual
+    ΔV by error source"; `scripts/linearity_along_orbit.jl`, row "Where linear
+    propagation of the dispersion departs along the orbit"; the two figures
+    below.
+
+![Monte Carlo over linear prediction against dispersion size](results/figures/linear_vs_monte_carlo_by_size.png)
+
+*Ratio of Monte Carlo to the linear covariance prediction of annual ΔV for
+x-axis crossing control, as navigation and insertion errors grow from a tenth of
+Davis et al.'s low level to their medium level (1000 trials per point; 95%
+intervals). The shaded band is ±10%.*
+
+![Linearity of the dispersion along the orbit](results/figures/linearity_along_orbit.png)
+
+*RMS position and velocity spread of the post-burn dispersion over one
+revolution: nonlinear Monte Carlo (4000 samples) divided by the linear
+prediction, at three dispersion sizes, with the second-order prediction for the
+largest; s is the navigation and insertion error in multiples of Davis et al.'s
+low level. The points are the phases tabulated in `results/summary.md`, every
+0.025 around perilune and every 0.1 elsewhere. Perilune is a single sample, so
+the width of the dip there is not resolved.*
 
 - **Agreement with Davis et al. (2017).** Annual ΔV of x-axis crossing control
   agrees with their Table 7 (3233 km orbit, quiet spacecraft) within a factor of
@@ -131,36 +175,81 @@ axis unless stated.
     against 9.9 in the paper.
   - The different force models and other assumption differences are tabulated in
     `results/summary.md`.
+  - Source: `scripts/literature_comparison.jl`, row "Comparison with Davis et al.
+    (2017)", and the stars and black-outlined markers in the figure at the top.
 - **A failure mode of x-axis crossing targeting.** Over a 6.5-revolution
   horizon the single-equation corrector can converge to a spurious 6 to 40 m/s
   burn that meets the target on a different orbit. Without a guard, about 1% of
   medium-error trials did so and were lost. The targeter now rejects converged
   burns above 2 m/s and falls back to a shorter horizon, as the paper's procedure
   does when a solve fails. No successful trial needed more than 0.84 m/s.
+  - Source: the note in the row "Comparison with Davis et al. (2017)", the
+    `XAxisCrossing` docstring, and `docs/src/derivations.md`.
 
 ## Verification
 
-The fast test suite runs on every push in CI, on Julia LTS and current stable. A
-weekly full tier adds the slow statistical checks.
+- 308 tests in the fast tier (318 with the full tier), run in CI on every push on Julia LTS (1.10)
+  and current stable, plus a docs build. A full tier, weekly and on demand, adds
+  a reduced literature comparison and a 200-trial check of the linear analysis
+  against Monte Carlo. Line coverage of `src/` is above 99%.
+- Reference orbit:
+  - closure 1e-13 after one period;
+  - agreement with an independent integrator to 4e-13;
+  - symplectic monodromy matrix;
+  - agreement with JPL's periodic-orbit catalogue to 1e-12 in state and
+    Jacobi constant.
+- Error models: sample covariances against the analytic covariances, and solar
+  radiation pressure against a hand calculation.
+- Controllers: each returns to the reference from a small deviation without
+  noise, spends nothing without one, and its linearized gain reproduces its
+  nonlinear command to first order.
+- Linear covariance analysis:
+  - against sampling on a linear test loop;
+  - against nonlinear Monte Carlo on the orbit (above);
+  - the expected length of a Gaussian impulse against its closed form;
+  - the second-order moments against sampling.
+- Monte Carlo runs are reproducible to the bit: rerunning the published
+  comparison from a clean checkout reproduced all 10 000 trials exactly.
 
 ## Gaps
 
-Everything beyond the reference orbit. For the reference orbit itself:
-
-- The perilune radius is 3249.3 km, against "approximately 3233 km" in Davis et
-  al. (AAS 17-269). That paper does not state its mass ratio or units, so the
-  16 km difference is recorded, not tuned away. The 9:2 member of the CR3BP
-  family depends on the characteristic time unit: with the units of JPL's
-  periodic-orbit catalogue it has a perilune radius of 2936 km instead.
-- Checked against JPL's Three-Body Periodic Orbits catalogue in nondimensional
-  units, with JPL's mass ratio for the catalogue orbit and this package's mass
-  ratio for its own orbit (see `docs/src/derivations.md` for which comparison
-  uses which).
+- **Dynamics.** Circular restricted three-body truth and reference, with
+  cannonball solar radiation pressure in the Earth-Moon plane at 1 au. Not
+  modelled: ephemeris effects, lunar gravity harmonics, eclipses. The
+  published costs we compare with come from ephemeris models.
+- **Navigation.** Errors are injected at each maneuver (as in the papers
+  compared with); no filter is in the loop yet.
+- **Error readings.** Davis et al.'s error statements can be read two ways ("3σ"
+  per axis or of the vector length; fixed execution error as a Gaussian or of
+  fixed size). Both readings are reported; the vector reading was added after
+  the per-axis results were seen.
+- **Controllers.**
+  - SRP was left out of the controller comparison, because only x-axis crossing
+    carries a force model. With it, x-axis crossing cost changed by under 1%.
+  - Two of the tuned LQ weight pairs lie on the edge of the tuning grid.
+  - Maneuvers are at apolune only. Placement is not yet studied.
+- **Linear analysis.** It omits the minimum maneuver, the fallback horizons,
+  desaturations and SRP (except as process noise). The phase-holding LQ has no
+  linear form in its crossing-plane coordinates.
+- **Reference orbit.**
+  - The perilune radius is 3249.3 km, against "approximately 3233 km" in Davis
+    et al. (AAS 17-269), which states no mass ratio or units. The 16 km
+    difference is recorded, not tuned away.
+  - The 9:2 member of the CR3BP family depends on the characteristic time
+    unit: with the units of JPL's periodic-orbit catalogue it has a perilune
+    radius of 2936 km instead.
+- **Not yet done:** a navigation filter in the loop, the variance-based (Sobol)
+  attribution, and burn and measurement placement.
 
 ## Reproduce
 
 ```bash
 julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
+julia --project=scripts -t auto scripts/reproduce_all.jl
 ```
 
-No external data is used (see `data/MANIFEST.md`).
+The last command regenerates every table in `results/summary.md` and every
+figure in `results/figures/`, in about two hours on 12 threads. Each script
+checkpoints its Monte Carlo runs and can be run on its own. No external data is
+used (see `data/MANIFEST.md`).
