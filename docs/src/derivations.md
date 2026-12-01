@@ -395,3 +395,21 @@ both.
 **What the linear model leaves out:** the minimum-maneuver threshold, the
 fallback horizons and the 2 m/s guard, SRP (except as process noise), and
 everything that grows with the size of the dispersion.
+
+## Second-order moments of a propagated dispersion
+
+To second order the flow maps a deviation as ``\mathbf{y} = \Phi\mathbf{x} +
+\tfrac12\Psi(\mathbf{x},\mathbf{x})``, with ``\Psi_{ijk} = \partial^2 y_i/\partial x_j\partial
+x_k`` integrated along the reference (LiouvilleMixtures.jl, `propagate_tensors`).
+For ``\mathbf{x} \sim N(0, P)`` the odd moments vanish and Isserlis' theorem gives
+
+```math
+\mathbb{E}\,y_i = \tfrac12\sum_{jk}\Psi_{ijk}P_{jk}, \qquad
+\operatorname{Cov}(y_i, y_j) = (\Phi P\Phi^\mathsf{T})_{ij} + \tfrac12\operatorname{tr}(\Psi_i P\Psi_j P),
+```
+
+because ``\operatorname{Cov}(\mathbf{x}^\mathsf{T}A\mathbf{x}, \mathbf{x}^\mathsf{T}B\mathbf{x}) =
+2\operatorname{tr}(APBP)`` for symmetric ``A, B``. The correction to the covariance
+is positive semidefinite, so at second order the spread can only grow. A Monte
+Carlo spread smaller than the linear one is therefore a higher-order effect that
+the second-order prediction cannot capture.

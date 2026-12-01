@@ -69,8 +69,54 @@ Planned: filter-based navigation errors and Sobol sensitivity indices.
 
 ## Findings
 
-Only the check against published results so far; the research questions are
-not yet answered.
+Results so far cover the check against published costs, the comparison of
+controllers (question 3) and the validity of linear covariance analysis
+(question 4). The attribution and placement questions (1 and 2) wait for the
+filter in the loop and the sensitivity analysis. All numbers are from
+`results/summary.md`: 1000 trials per case, 95% bootstrap intervals, annual ΔV
+in m/s per year. Navigation errors are those of Davis et al. (2017) read per
+axis unless stated.
+
+- **x-axis crossing costs 11–19% more than a tuned linear-quadratic controller
+  given the same information.** The LQ weights were tuned for least mean annual
+  ΔV on separate seeds, and both controllers ignore drift along the orbit.
+  - Ratio of means (x-axis over LQ): 1.12 [1.11, 1.13] at low navigation error,
+    1.19 [1.18, 1.21] at medium, 1.13 [1.12, 1.14] for the Gateway baseline of
+    Davis et al. (2022).
+  - The 99th percentile gap is larger only at medium error: 1.39 [1.28, 1.46],
+    against 1.05 at low and for the Gateway baseline. The expectation that the
+    heuristic's tail would always be relatively worse holds only at the larger
+    error.
+  - The gap is not an artefact of the 0.15 cm/s minimum maneuver. Without it the
+    ratios are 1.11, 1.19 and 1.13, and the linear analysis, which has no
+    minimum maneuver, predicts 1.12, 1.13 and 1.13. At the medium level,
+    nonlinearity adds about six points to the linear prediction.
+  - Cancelling only the unstable Floquet mode costs the same as x-axis crossing
+    at low error and for the Gateway set (ratios 1.00), and less at medium error
+    (x-axis over Floquet 1.06 in mean, 1.30 at p99).
+- **Holding phase is cheap without desaturations and expensive with them.**
+  - The phase-holding LQ costs within 0.4% of the phase-free one at low error
+    and 7% more at medium error.
+  - With the four desaturation impulses per revolution of the Gateway baseline,
+    it costs 1.73 times as much (1.18 against 0.68 m/s per year), with a 99th
+    percentile of 2.29 m/s against 0.93.
+- **Linear covariance analysis holds for the mean, and fails first in the tail
+  and at perilune.**
+  - Against nonlinear Monte Carlo of x-axis crossing, its mean annual ΔV agrees
+    within 1% up to three times Davis et al.'s low navigation error, and within
+    6% at their medium level.
+  - The 99th percentile agrees within 2% up to three times the low level, and is
+    29% higher in Monte Carlo at the medium level.
+  - Followed along the orbit, the dispersion is linear to within 1.6% everywhere
+    up to three times the low level. At the medium level it departs only at
+    perilune, where the Monte Carlo velocity spread is 14% smaller than the
+    linear one.
+  - The second-order prediction there reproduces the shift of the mean (0.13
+    against 0.12 of the linear RMS) but not the change of spread. At second
+    order the spread can only grow.
+  - Per error source, the linear budget has the pattern of Davis et al.'s
+    Table 5: navigation velocity error dominates, the x component most (65% of
+    Σ E|u|²).
 
 - **Agreement with Davis et al. (2017).** Annual ΔV of x-axis crossing control
   agrees with their Table 7 (3233 km orbit, quiet spacecraft) within a factor of

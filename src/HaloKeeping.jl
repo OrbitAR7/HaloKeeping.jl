@@ -32,7 +32,8 @@ using StaticArrays
 using OrdinaryDiffEqVerner
 using OrbitalMechanics: CR3BPSystem, EARTH_MOON, cr3bp_eom, cr3bp_jacobian
 import OrbitalMechanics: jacobi_constant, monodromy, stability_index
-using LiouvilleMixtures: nrho_9_2, bootstrap, MCEstimate
+import LiouvilleMixtures
+using LiouvilleMixtures: nrho_9_2, bootstrap, MCEstimate, propagate_tensors
 
 export SYSTEM, SECONDS_PER_DAY, SYNODIC_MONTH_DAYS
 export length_unit, time_unit, velocity_unit, acceleration_unit
@@ -55,6 +56,7 @@ export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic
 export OrbitTable, orbit_distance, simulate_noise_free
 export InjectedNavigation, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize
 export section_projection, linear_gain, expected_norm, lincov_recursion, lincov, lincov_samples
+export second_order_moments, reference_tensors
 
 include("units.jl")
 include("dynamics.jl")

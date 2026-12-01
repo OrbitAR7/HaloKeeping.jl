@@ -24,8 +24,9 @@ mkpath(CHECKPOINTS)
 
 function git_commit()
     c = try readchomp(`git -C $ROOT rev-parse --short HEAD`) catch; "unknown" end
-    # changes under results/ are the scripts' own output, so they do not count as dirty
-    dirty = try !isempty(readchomp(`git -C $ROOT status --porcelain --untracked-files=no -- . ':!results'`)) catch; false end
+    # changes under results/ are the scripts' own output, so they do not count as
+    # dirty; untracked files elsewhere (a new script, say) do
+    dirty = try !isempty(readchomp(`git -C $ROOT status --porcelain -- . ':!results'`)) catch; false end
     return dirty ? c * "+dirty" : c
 end
 

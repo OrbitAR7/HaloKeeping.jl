@@ -118,4 +118,6 @@ expected_norm
 lincov_recursion
 lincov
 lincov_samples
+second_order_moments
+reference_tensors
 ```

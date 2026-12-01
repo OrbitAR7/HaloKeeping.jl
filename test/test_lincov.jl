@@ -91,6 +91,43 @@ using LinearAlgebra, StaticArrays, Random, Statistics
         @test_throws ArgumentError lincov_recursion(M, I(6), K; nav = R, mode = :other, insertion = ins, revs = 2)
     end
 
+    @testset "second-order moments" begin
+        # Exact for a quadratic map y = Φx + ½Ψ(x, x): against 200 000 samples
+        # (mean within 4 standard errors, covariance within 5 Wishart ones).
+        rng = Xoshiro(21)
+        Φ = randn(rng, 3, 3)
+        Ψ = randn(rng, 3, 3, 3)
+        for i in 1:3
+            Ψ[i, :, :] = (Ψ[i, :, :] + Ψ[i, :, :]') / 2
+        end
+        A = randn(rng, 3, 3)
+        P = A * A' / 3
+        m, C = second_order_moments(Φ, Ψ, P)
+        L = cholesky(Symmetric(P)).L
+        N = 200_000
+        Y = zeros(3, N)
+        for k in 1:N
+            x = L * randn(rng, 3)
+            Y[:, k] = Φ * x + 0.5 * [x' * Ψ[i, :, :] * x for i in 1:3]
+        end
+        @test all(abs.(vec(mean(Y; dims = 2)) - m) .<= 4 .* sqrt.(diag(C) ./ N))
+        S = cov(Y; dims = 2)
+        # the quadratic term makes y non-Gaussian; allow 8 normal-theory standard errors
+        sd = [sqrt((C[i, j]^2 + C[i, i] * C[j, j]) / N) for i in 1:3, j in 1:3]
+        @test all(abs.(S - C) .<= 8 .* sd)
+        # Without the quadratic term it is the linear propagation.
+        m0, C0 = second_order_moments(Φ, zeros(3, 3, 3), P)
+        @test all(iszero, m0) && C0 ≈ Φ * P * Φ'
+        @test_throws DimensionMismatch second_order_moments(Φ, zeros(3, 2, 2), P)
+        # Tensors of the reference: Φ over one period is the monodromy matrix
+        # (relative 1e-8, the agreement of two integrations), Ψ is symmetric in
+        # its last two indices, and the state returns to apolune.
+        tt = reference_tensors(REF, [0.3T, T])
+        @test opnorm(tt.Φ[2] - monodromy(REF)) / opnorm(monodromy(REF)) < 1e-8
+        @test maximum(abs, tt.Ψ[2] - permutedims(tt.Ψ[2], (1, 3, 2))) < 1e-9 * maximum(abs, tt.Ψ[2])
+        @test tt.x[2] ≈ REF.states[1] atol = 1e-10
+    end
+
     @testset "execution covariance used by the recursion" begin
         U = SMatrix{3,3}(Diagonal(SVector(4.0, 1.0, 1.0)))
         # Isotropic fixed part plus proportional terms: exact second moments.

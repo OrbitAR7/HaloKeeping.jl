@@ -140,8 +140,9 @@ execution error,
 then `P ← Π (M P⁺ Mᵀ + Q) Πᵀ`, starting from `P = insertion`. `W` is the expected
 execution covariance for the command covariance `U` (exact for the Gates
 model's proportional terms and for an isotropic fixed part). Returns the
-dispersion covariance before each maneuver, the command covariances, and
-`E|u|` for each (nondimensional).
+dispersion covariance before (`P`) and just after (`P_after`, before the coast)
+each maneuver, the command covariances `U`, and `E|u|` for each
+(`expected_dv`, nondimensional).
 
 The arguments are plain matrices, so the recursion also serves for test loops
 that are not orbits.
@@ -156,6 +157,7 @@ function lincov_recursion(M::AbstractMatrix, Π::AbstractMatrix, K::AbstractMatr
     A = SMatrix{6,6,Float64,36}(I) - B_VEL * K
     P = S(insertion)
     Ps = SMatrix{6,6,Float64,36}[]
+    Pps = SMatrix{6,6,Float64,36}[]
     Us = SMatrix{3,3,Float64,9}[]
     edv = Float64[]
     for _ in 1:revs
@@ -167,10 +169,11 @@ function lincov_recursion(M::AbstractMatrix, Π::AbstractMatrix, K::AbstractMatr
         W = _exec_cov(execution, U)
         noise = mode === :truth ? R : B_VEL * K * R * K' * B_VEL'
         Pp = A * P * A' + noise + B_VEL * W * B_VEL'
+        push!(Pps, (Pp + Pp') / 2)
         P = Π * (M * Pp * M' + Q) * Π'
         P = (P + P') / 2
     end
-    return (; P = Ps, U = Us, expected_dv = edv)
+    return (; P = Ps, P_after = Pps, U = Us, expected_dv = edv)
 end
 
 _diag6(σ_r, σ_v) = SMatrix{6,6,Float64,36}(Diagonal(SVector(σ_r^2, σ_r^2, σ_r^2, σ_v^2, σ_v^2, σ_v^2)))
@@ -187,7 +190,7 @@ revolution, as Davis et al. do in their linear analysis), desaturations and
 failures. `nav` and `insertion` (6×6) override the setup's isotropic
 covariances, for budgets by source.
 
-Returns `(; P, U, expected_dv, mean_annual_dv_mps)`: the recursion of
+Returns `(; P, P_after, U, expected_dv, mean_annual_dv_mps)`: the recursion of
 [`lincov_recursion`](@ref) and the mean annual ΔV, `Σ E|uₖ|` over the time of
 `revs` reference periods, in m/s per year.
 """
@@ -255,3 +258,46 @@ function lincov_samples(s::MonteCarloSetup, n::Integer; process_noise::Union{Not
     end
     return out
 end
+
+# -----------------------------------------------------------------------------
+# Second-order moments
+# -----------------------------------------------------------------------------
+
+"""
+    second_order_moments(Φ, Ψ, P) -> (m, C)
+
+Mean and covariance of `y = Φ x + ½ Ψ(x, x)` for `x ~ N(0, P)`, with
+`Ψ[i, j, k] = ∂²yᵢ/∂xⱼ∂xₖ` (a second-order state transition tensor, for example
+from `LiouvilleMixtures.propagate_tensors`). For a Gaussian `x` the odd moments
+vanish, so
+
+    mᵢ = ½ Σⱼₖ Ψᵢⱼₖ Pⱼₖ,
+    Cᵢⱼ = (Φ P Φᵀ)ᵢⱼ + ½ tr(Ψᵢ P Ψⱼ P),
+
+with `Ψᵢ` the matrix `Ψ[i, :, :]`. Exact for the quadratic map; for a flow it is
+the second-order prediction of the propagated mean and covariance, which the
+linear analysis (`m = 0`, `C = Φ P Φᵀ`) leaves out.
+"""
+function second_order_moments(Φ::AbstractMatrix, Ψ::AbstractArray{<:Real,3}, P::AbstractMatrix)
+    n = size(Φ, 1)
+    size(Ψ) == (n, size(P, 1), size(P, 1)) || throw(DimensionMismatch("Ψ must be n×m×m"))
+    Pm = Matrix(P)
+    Ψs = [Matrix(Ψ[i, :, :]) for i in 1:n]
+    m = [0.5 * sum(Ψs[i] .* Pm) for i in 1:n]
+    C = Matrix(Φ) * Pm * Matrix(Φ)'
+    for i in 1:n, j in 1:n
+        C[i, j] += 0.5 * tr(Ψs[i] * Pm * Ψs[j] * Pm)
+    end
+    return m, (C + C') / 2
+end
+
+"""
+    reference_tensors(ref, ts; t0 = 0.0) -> LiouvilleMixtures.TransitionTensors
+
+State, first-order (`Φ`) and second-order (`Ψ`) state transition tensors of the
+reference from epoch `t0` to each elapsed time in `ts`, from
+`LiouvilleMixtures.propagate_tensors` (Vern9, tolerances 1e-13). Fields `t`, `x`,
+`Φ`, `Ψ`, one entry per time.
+"""
+reference_tensors(ref::ReferenceOrbit, ts::AbstractVector; t0::Real = 0.0) =
+    propagate_tensors(LiouvilleMixtures.CR3BP(ref.system), state_at(ref, t0), maximum(ts); order = 2, saveat = ts)
