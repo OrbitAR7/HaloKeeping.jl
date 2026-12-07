@@ -51,7 +51,7 @@ export davis2022_execution_errors, davis2017_execution_errors
 export sun_direction, SRPModel, srp_acceleration, sample_srp, davis2017_srp
 export DesaturationModel, desaturation_times, desaturation_impulse, davis2022_desaturations
 export ProcessNoise, sample_process_acceleration, process_noise_cov, davis2017_srp_process_noise
-export B_VEL, Controller, NoControl, command, xz_crossing
+export B_VEL, Controller, NoControl, command, xz_crossing, same_orbit
 export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
 export OrbitTable, orbit_distance, simulate_noise_free
 export InjectedNavigation, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize

@@ -39,7 +39,7 @@ _draw(σ_r, σ_v, rng) = SVector(σ_r * randn(rng), σ_r * randn(rng), σ_r * ra
     davis2017_navigation(level; reading = :per_axis, mode = :truth, sys = SYSTEM)
         -> InjectedNavigation
 
-Navigation (and insertion) errors of Davis et al. (AAS 17-269, p. 8, Table 1):
+Navigation (and insertion) errors of Davis et al. (AAS 17-269, p. 9, Table 1):
 3σ of 1 km and 1 cm/s (`:low`), 10 km and 10 cm/s (`:medium`) or 100 km and
 100 cm/s (`:high`). The paper does not say whether these are per axis or the
 size of the error vector:
@@ -179,7 +179,7 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
             x = x + B_VEL * desaturation_impulse(s.desaturation, rng)
         end
         xa, τa = try
-            xz_crossing(x, t + T - tc; sys, accel, t0 = tc)
+            xz_crossing(x, t + T - tc; sys, accel, t0 = tc, window = T / 4)
         catch err
             err isa ErrorException || rethrow()
             reason = :escaped

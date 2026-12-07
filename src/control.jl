@@ -40,25 +40,75 @@ command(::NoControl, ref::ReferenceOrbit, t::Real, x::AbstractVector) = zero(SVe
 # -----------------------------------------------------------------------------
 
 """
-    xz_crossing(x, τ; sys = SYSTEM, accel = nothing, t0 = 0.0, tol = 1e-13, maxiter = 20)
-        -> (x_c, τ_c)
+    xz_crossing(x, τ; sys = SYSTEM, accel = nothing, t0 = 0.0, tol = 1e-13, maxiter = 20,
+                window = nothing) -> (x_c, τ_c)
 
 Propagate `x` (at absolute time `t0`) and find the crossing of the xz-plane
 (`y = 0`) nearest to the elapsed time `τ`, by Newton's method on the time,
 `δτ = −y / ẏ`. `accel` is an extra time-dependent acceleration as in
 [`propagate`](@ref). Returns the state at the crossing and the elapsed time to
-it. Throws an error if it does not converge.
+it.
+
+Near perilune `y` changes within an hour, so a Newton step from a guess a few
+hours off can jump to a crossing a whole revolution away, or fail. With
+`window` (nondimensional time), a Newton result farther than `window` from the
+guess, or a Newton failure, is replaced by a bracketed search: `y` is sampled at
+48 equal steps over `[τ − window, τ + window]`, and the sign change nearest the
+guess is refined by safeguarded Newton (bisection when a step leaves the
+bracket). Throws an error if no crossing is found.
 """
 function xz_crossing(x::AbstractVector, τ::Real; sys::CR3BPSystem = SYSTEM, accel = nothing,
-                     t0::Real = 0.0, tol::Real = 1e-13, maxiter::Integer = 20)
-    xc = propagate(x, τ; sys, accel, t0)
+                     t0::Real = 0.0, tol::Real = 1e-13, maxiter::Integer = 20, window = nothing)
+    τ0 = float(τ)
+    xc = propagate(x, τ0; sys, accel, t0)
+    τn = τ0
     for _ in 1:maxiter
-        abs(xc[2]) < tol && return xc, τ
+        if abs(xc[2]) < tol
+            (window === nothing || abs(τn - τ0) <= window) && return xc, τn
+            break
+        end
         δ = -xc[2] / xc[5]
-        xc = propagate(xc, δ; sys, accel, t0 = t0 + τ)
-        τ += δ
+        xc = propagate(xc, δ; sys, accel, t0 = t0 + τn)
+        τn += δ
     end
-    error("xz_crossing: no convergence in $maxiter iterations")
+    window === nothing && error("xz_crossing: no convergence in $maxiter iterations")
+    return _bracketed_crossing(x, τ0, float(window); sys, accel, t0, tol)
+end
+
+function _bracketed_crossing(x, τ0, w; sys, accel, t0, tol, n = 48)
+    h = 2w / n
+    τs = [τ0 - w + k * h for k in 0:n]
+    xs = Vector{SVector{6,Float64}}(undef, n + 1)
+    xs[1] = propagate(x, τs[1]; sys, accel, t0)
+    for k in 2:n+1
+        xs[k] = propagate(xs[k-1], h; sys, accel, t0 = t0 + τs[k-1])
+    end
+    best = 0
+    for k in 1:n
+        if sign(xs[k][2]) != sign(xs[k+1][2])
+            (best == 0 || abs(τs[k] + h / 2 - τ0) < abs(τs[best] + h / 2 - τ0)) && (best = k)
+        end
+    end
+    best == 0 && error("xz_crossing: no crossing within ±$w of the guess")
+    a, b = τs[best], τs[best+1]
+    xa, ya = xs[best], xs[best][2]
+    τc, xcur = a, xa
+    for _ in 1:100
+        y = xcur[2]
+        abs(y) < tol && return xcur, τc
+        # Newton step from the current point, kept inside the bracket
+        τn = τc - y / xcur[5]
+        (a < τn < b) || (τn = (a + b) / 2)
+        xn = propagate(xa, τn - a; sys, accel, t0 = t0 + a)
+        if sign(xn[2]) == sign(ya)
+            a, xa, ya = τn, xn, xn[2]
+        else
+            b = τn
+        end
+        τc, xcur = τn, xn
+        b - a < 1e-15 * max(1.0, abs(b)) && return xcur, τc
+    end
+    error("xz_crossing: bracketed search did not converge")
 end
 
 # -----------------------------------------------------------------------------
@@ -67,7 +117,7 @@ end
 
 """
     XAxisCrossing(; horizon = 6.5, fallbacks = (4.5, 2.5, 0.5), tol = 1e-11, maxiter = 15,
-                  srp = nothing, max_dv = from_mm_per_s(2000.0))
+                  srp = nothing, period_tol = 0.1, max_dv = Inf)
 
 x-axis crossing control as described by Davis et al. (AAS 17-269, pp. 6–7): at
 each maneuver epoch, a single-shooting corrector varies the three components of
@@ -90,14 +140,23 @@ OrbitalMechanics.jl). `tol` is on the x-velocity residual (nondimensional).
 the targeter includes in its predictions. Davis et al. target "with no errors in
 propagation": the nominal force model, not the truth.
 
-`max_dv` (nondimensional speed, default 2 m/s) rejects a converged solution
-larger than it, which then counts as a failed solve at that horizon. Over a
-6.5-revolution horizon the single equation has other roots far from the small
-correction wanted: burns of 6 to 40 m/s that also give the target x-velocity at
-some crossing, on a different orbit. In Monte Carlo runs at Davis et al.'s
-medium navigation error, every failed trial (47 of 10 000 across
-configurations) had accepted such a root, while no successful trial had a burn
-above 0.84 m/s; 2 m/s lies between the two.
+**Spurious roots.** Over a 6.5-revolution horizon the single equation has
+other roots far from the small correction wanted: burns of several to tens of
+m/s that meet the target x-velocity at some crossing of a quite different
+orbit. A converged solution is therefore accepted only if the trajectory it
+predicts stays on an orbit like the reference up to the target
+([`same_orbit`](@ref)): the plane crossings alternate between the apolune and
+perilune sides, each within `period_tol` (a fraction, default 0.1) of half a
+reference period after the last, and the target is the last of them. A root
+that fails this counts as a failed solve at that horizon. Spurious roots seen
+in Monte Carlo runs gave a first revolution of about 1.27 periods; legitimate
+corrections, even at Davis et al.'s high navigation error, change it by a few
+percent.
+
+`max_dv` (nondimensional speed, default `Inf`) optionally also rejects a
+converged solution larger than it. An earlier version used a fixed 2 m/s here
+instead of the orbit check; that bound rejects legitimate burns at Davis et
+al.'s high navigation error.
 """
 Base.@kwdef struct XAxisCrossing <: Controller
     horizon::Float64 = 6.5
@@ -105,7 +164,8 @@ Base.@kwdef struct XAxisCrossing <: Controller
     tol::Float64 = 1e-11
     maxiter::Int = 15
     srp::Union{Nothing,SRPModel} = nothing
-    max_dv::Float64 = from_mm_per_s(2000.0)
+    period_tol::Float64 = 0.1
+    max_dv::Float64 = Inf
 end
 
 _accel(c::XAxisCrossing) = c.srp === nothing ? nothing : (s -> srp_acceleration(c.srp, s))
@@ -121,16 +181,55 @@ function _xaxis_solve(c::XAxisCrossing, ref::ReferenceOrbit, t, x, h)
     for _ in 1:c.maxiter
         x1 = x0 + B_VEL * u
         xs, Φ = propagate_stm(x1, τ; sys, accel, t0 = t)
-        xc, τc = xz_crossing(xs, 0.0; sys, accel, t0 = t + τ)
+        xc, τc = xz_crossing(xs, 0.0; sys, accel, t0 = t + τ, window = ref.period / 4)
         τ += τc                               # follow the crossing as u changes
         r = xc[4] - vx_ref
-        abs(r) < c.tol && return (norm(u) <= c.max_dv ? u : nothing)
+        if abs(r) < c.tol
+            norm(u) <= c.max_dv || return nothing
+            return same_orbit(c, ref, t, x1, τ) ? u : nothing
+        end
         f = cr3bp_eom(xs, sys.μ)
         g = SVector{3}(ntuple(j -> Φ[4, 3+j] - f[4] * Φ[2, 3+j] / xs[5], Val(3)))
         u -= g * (r / dot(g, g))
         abs(τ - τ0) < 0.25 * ref.period || return nothing   # lost the crossing
     end
     return nothing
+end
+
+"""
+    same_orbit(controller::XAxisCrossing, ref, t, x, τ_target) -> Bool
+
+Whether the trajectory from `x` at absolute time `t` (with the targeter's own
+force model) behaves like the reference up to the crossing at elapsed time
+`τ_target`: its xz-plane crossings alternate between the apolune side and the
+perilune side (split at the mean of the reference's apolune and perilune
+distances from the Moon), each `T/2 (1 ± period_tol)` after the previous one,
+and the last of them is the target. Used to reject spurious targeting roots;
+see [`XAxisCrossing`](@ref).
+"""
+function same_orbit(c::XAxisCrossing, ref::ReferenceOrbit, t::Real, x::AbstractVector, τ_target::Real)
+    sys = ref.system
+    T = ref.period
+    accel = _accel(c)
+    split = (apolune_radius(ref) + perilune_radius(ref)) / 2
+    side(y) = moon_distance(y, sys) > split
+    n = round(Int, 2τ_target / T)
+    n >= 1 || return false
+    xk = SVector{6,Float64}(x)
+    s0 = side(xk)
+    τ = 0.0
+    for k in 1:n
+        xc, dτ = try
+            xz_crossing(xk, T / 2; sys, accel, t0 = t + τ, window = T / 4)
+        catch err
+            err isa ErrorException || rethrow()
+            return false
+        end
+        abs(dτ - T / 2) <= c.period_tol * T / 2 || return false
+        side(xc) == (isodd(k) ? !s0 : s0) || return false
+        xk, τ = xc, τ + dτ
+    end
+    return abs(τ - τ_target) < 1e-6 * T
 end
 
 function command(c::XAxisCrossing, ref::ReferenceOrbit, t::Real, x::AbstractVector)

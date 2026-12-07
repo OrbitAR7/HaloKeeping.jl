@@ -195,6 +195,15 @@ lunar orbit to the ecliptic is neglected) and infinitely far away (the parallax
 of the Earth-Moon system, under 0.3°, is neglected). Seen from the rotating
 frame it turns clockwise once per synodic month:
 `θ(t) = sun_angle − 2π t / synodic_period(sys)`.
+
+The synodic month here is the real one (29.53 d) converted with `t*`. The model's
+own frame turns once per `2π t*` = 27.28 d, not the real sidereal month of 27.32
+d, so a synodic rate consistent with the model would be about 0.14% faster. Over
+a year that would turn the Sun by about 6° more. The SRP force does not change
+in size, and SRP contributes about 0.3% of the annual ΔV of x-axis crossing
+control at Davis et al.'s low navigation error, so the choice does not affect any
+reported result. The real month is kept because the 9:2 period is defined from
+it too.
 """
 function sun_direction(t::Real, sun_angle::Real = 0.0; sys::CR3BPSystem = SYSTEM)
     θ = sun_angle - 2π * t / synodic_period(sys)
@@ -250,8 +259,10 @@ end
 Gateway-like SRP of Davis et al. (AAS 17-269, p. 9): mass 25 848 kg, area 50 m²,
 nominal reflectivity coefficient 2, with 1σ errors of 10% on the coefficient and
 5% on the area. The area-to-mass ratio is 1.93e-3 m²/kg. (Davis et al., AAS
-22-545, p. 2, use 0.02 m²/kg with the same relative errors stated as 3σ values of
-30% and 15%, but give no nominal coefficient.)
+22-545, give no nominal coefficient, and their area-to-mass ratio and SRP errors
+disagree between text and table: the text on p. 2 gives 0.02 m²/kg with 3σ errors
+of 15% in area and 30% in the coefficient, while Table 1 on p. 3 gives 0.01 m²/kg
+with 30% in area and 15% in the coefficient.)
 """
 davis2017_srp(; sun_angle::Real = 0.0, sys::CR3BPSystem = SYSTEM) =
     (model = SRPModel(; cr = 2.0, area_m2 = 50.0, mass_kg = 25_848.0, sun_angle, sys),
@@ -383,7 +394,7 @@ end
     davis2017_srp_process_noise(sys = SYSTEM) -> ProcessNoise
 
 The process-noise equivalent of SRP mismodelling used in the linear covariance
-analysis of Davis et al. (AAS 17-269, p. 9, Table 4): 3.0444e-16 m²/s³ per axis
+analysis of Davis et al. (AAS 17-269, p. 10, Table 4): 3.0444e-16 m²/s³ per axis
 (1σ).
 """
 davis2017_srp_process_noise(sys::CR3BPSystem = SYSTEM) = ProcessNoise(; q_m2_per_s3 = 3.0444e-16, sys)

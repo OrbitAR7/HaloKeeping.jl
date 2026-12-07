@@ -218,7 +218,7 @@ Q(t) = \int_0^t \Phi(t,\tau)\,B q B^\mathsf{T}\,\Phi(t,\tau)^\mathsf{T} d\tau,
 integrated with the state. In Monte Carlo runs it is applied as a constant
 acceleration over each interval ``\Delta t`` with per-axis variance ``q/\Delta t``,
 which has the same covariance to ``O((\Delta t/t)^2)``. Davis et al. (AAS 17-269,
-Table 4, p. 9) use ``q`` = 3.0444e-16 m²/s³ as the process-noise equivalent of SRP
+Table 4, p. 10) use ``q`` = 3.0444e-16 m²/s³ as the process-noise equivalent of SRP
 mismodelling.
 
 ## Stationkeeping controllers
@@ -328,14 +328,44 @@ equation in three unknowns over 6.5 revolutions, through six perilune passages.
 That equation has roots far from the small correction wanted. A burn of several
 metres per second can put the spacecraft on a quite different orbit that also
 meets the target x-velocity at some crossing. In the Davis et al. comparison at
-medium navigation error (per-axis reading), 9 and 12 of 1000 trials (and 26 of
-1000 with knowledge error) accepted such a root, of 6.5 to 40 m/s. The next
-apolune then came about 1.27 periods later, and the trial was lost. No trial
-that stayed on the orbit ever commanded more than 0.84 m/s. The controller
-therefore rejects a converged burn above `max_dv` (2 m/s by default) and falls
-back to a shorter horizon, as Davis et al. do when the corrector fails. Rerun
-with the guard, all 47 affected trials stay on the orbit, and the trials that
-never reached the guard are unchanged.
+medium navigation error (per-axis reading), with nothing to reject them, 9 and
+12 of 1000 trials (and 26 of 1000 with knowledge error) accepted such a root, of
+6.5 to 40 m/s. The next apolune then came about 1.27 periods later, and the
+trial was lost.
+
+A converged solution is therefore accepted only if the trajectory it predicts
+behaves like the reference up to the target (`same_orbit`): its xz-plane
+crossings alternate between the apolune and perilune sides, each within 10% of
+half a reference period after the last, and the target is the last of them.
+Otherwise the solve counts as failed and the horizon falls back, as Davis et al.
+do when the corrector fails. In the spurious roots examined, the first
+half-revolution was off by 100% or more. In legitimate corrections it was off by
+at most 1% at medium navigation error and 3.1% at the high level (100 km,
+100 cm/s), where burns of several m/s are legitimate.
+
+An earlier version rejected any converged burn above 2 m/s instead. That fixed
+bound worked at medium error but not at the high level, where it rejected
+legitimate burns at every horizon and 195 of 200 trials failed. With the orbit
+check, none of 1000 trials fails there under either reading of "3σ" (Davis et
+al. report 0.6%). The mean annual ΔV is 46.7 m/s per year read per axis and
+25.6 read as the vector length, 2.32 and 1.27 times their 20.13
+(`scripts/high_navigation_check.jl`).
+
+The crossing finder inside the corrector also changed. When Newton's method
+fails, or lands on a crossing more than a quarter period from its guess, it now
+searches a bracket of ± a quarter period instead of giving up. This rescues
+some 6.5-revolution solves that were abandoned before. At low navigation error
+no reported trial changed. At medium error, in the configurations compared, 3
+to 7% of trials took a different path. Every reported mean moved by less than
+0.01 m/s per year, inside its interval, and 99th percentiles by up to 0.09 m/s
+per year (1.5%). The tables were regenerated.
+
+**How often the fallbacks are used.** At Davis et al.'s low navigation error the
+6.5-revolution horizon supplies 99% of burns. At medium error it supplies about
+half, and 4.5 revolutions nearly all the rest. At the high level it supplies 3%,
+and 2.5 and 0.5 revolutions supply most burns, so there the controller is in
+effect a short-horizon targeter. Davis et al. do not report how often their
+fallbacks were used.
 
 ## Linear covariance analysis
 
@@ -393,7 +423,7 @@ because covariances from independent sources add. The budget by source reports
 both.
 
 **What the linear model leaves out:** the minimum-maneuver threshold, the
-fallback horizons and the 2 m/s guard, SRP (except as process noise), and
+fallback horizons and the orbit check, SRP (except as process noise), and
 everything that grows with the size of the dispersion.
 
 ## Second-order moments of a propagated dispersion

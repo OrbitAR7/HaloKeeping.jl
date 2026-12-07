@@ -88,6 +88,7 @@ command
 NoControl
 xz_crossing
 XAxisCrossing
+same_orbit
 nearest_epoch
 FloquetMode
 unstable_mode
