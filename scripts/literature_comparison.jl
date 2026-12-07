@@ -68,10 +68,13 @@ minimum maneuver) on the CR3BP 9:2 NRHO, 50 revolutions, $N trials per row with
 seeds 1 to $N. Truth: CR3BP plus cannonball SRP (25 848 kg, 50 m², Cr 2; Cr error
 10% per trial, area error 5% per maneuver, 1σ). The targeter models nominal SRP.
 Values in m/s per year; intervals are 95% percentile bootstrap (2000 replicates).
-Failed trials are counted, and left out of the statistics. The targeter rejects
-any converged burn above 2 m/s and falls back to a shorter horizon (see
-`XAxisCrossing`). Without that guard, about 1% of medium-error trials under the
-per-axis reading accepted a spurious 6 to 40 m/s solution and left the orbit.
+Failed trials are counted, and left out of the statistics. The targeter accepts
+a converged burn only if the orbit it predicts stays like the reference up to
+the target, and otherwise falls back to a shorter horizon (see `XAxisCrossing`).
+Without such a check, about 1% of medium-error trials under the per-axis reading
+accepted a spurious 6 to 40 m/s solution and left the orbit. How often each
+horizon is used is tabulated in the row "x-axis crossing at Davis et al.'s high
+navigation level".
 "Davis" is Table 7 of Davis et al. (AAS 17-269), rp = 3233 km, 500 trials.
 """)
 println(io, "| navigation | reading of navigation 3σ | fixed execution error | navigation mode | failed | mean [95% CI] | median | σ | p99 [95% CI] | Davis mean (σ) | ratio of means |")

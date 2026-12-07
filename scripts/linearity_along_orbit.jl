@@ -1,5 +1,5 @@
 # Where along the orbit linear propagation of the stationkeeping dispersion
-# stops being accurate, at three dispersion sizes.
+# stops being accurate, at five dispersion sizes.
 #
 #   julia --project=scripts -t auto scripts/linearity_along_orbit.jl
 #
@@ -20,9 +20,11 @@ using Random: Xoshiro
 
 const NS = parse(Int, get(ENV, "HALOKEEPING_SAMPLES", "4000"))
 const NT = 40                       # time steps over one revolution
+const SIZES = (1.0, 3.0, 5.0, 7.0, 10.0)
 ref = reference_orbit()
 T = ref.period
-ts = collect(range(0, T; length = NT + 1))[2:end]
+# every 0.025 of a period, plus every 0.005 from 0.45 to 0.55 to resolve perilune
+ts = T .* sort(unique(round.(vcat(collect(range(0, 1; length = NT + 1))[2:end], collect(0.45:0.005:0.55)); digits = 9)))
 t_start = time()
 
 tens = reference_tensors(ref, ts)
@@ -39,7 +41,7 @@ rmsr(C) = sqrt(tr(C[1:3, 1:3]))
 rmsv(C) = sqrt(tr(C[4:6, 4:6]))
 
 rows = Dict{Float64,Any}()
-for s in (1.0, 3.0, 10.0)
+for s in SIZES
     P = dispersion_after_burn(s)
     L = cholesky(Symmetric(P + 1e-30I)).L
     x0 = state_at(ref, 0.0)
@@ -77,7 +79,7 @@ io = IOBuffer()
 println(io, """
 The closed-loop dispersion of x-axis crossing control just after an apolune
 maneuver (steady state of the linear covariance analysis), propagated for one
-revolution without control, at three sizes: navigation and insertion errors of
+revolution without control, at five sizes: navigation and insertion errors of
 s times Davis et al.'s low level (1 km, 1 cm/s, 3σ, read per axis). Ratios
 compare the root-mean-square position (r) and velocity (v) dispersion from
 nonlinear Monte Carlo ($NS samples; sampling error about $(round(serr; digits = 1))%) and from the
@@ -86,8 +88,8 @@ mean position offset in units of the linear RMS position dispersion (0 in the
 linear model). Phase is the fraction of the period after apolune; perilune is
 at 0.5.
 """)
-show_phases = [0.1, 0.2, 0.3, 0.4, 0.45, 0.475, 0.5, 0.525, 0.55, 0.6, 0.7, 0.8, 0.9, 1.0]
-for s in (1.0, 3.0, 10.0)
+show_phases = vcat([0.1, 0.2, 0.3, 0.4], collect(0.45:0.005:0.55), [0.6, 0.7, 0.8, 0.9, 1.0])
+for s in SIZES
     @printf(io, "\n**s = %.0f.**\n\n", s)
     println(io, "| phase | distance from the Moon (km) | linear RMS position (km) | MC/linear r | 2nd/linear r | MC/linear v | 2nd/linear v | MC shift | 2nd shift |")
     println(io, "|---|---|---|---|---|---|---|---|---|")
@@ -98,7 +100,7 @@ for s in (1.0, 3.0, 10.0)
     end
 end
 println(io, "\n**Where the linear prediction first departs** (first phase at which the Monte Carlo RMS position or velocity differs from the linear one by more than 5%, beyond the $(round(serr; digits = 1))% sampling error):\n")
-for s in (1.0, 3.0, 10.0)
+for s in SIZES
     o = rows[s].out
     j = findfirst(x -> abs(x.mc_over_lin_r - 1) > 0.05 || abs(x.mc_over_lin_v - 1) > 0.05, o)
     worst = argmax(x -> max(abs(x.mc_over_lin_r - 1), abs(x.mc_over_lin_v - 1)), o)

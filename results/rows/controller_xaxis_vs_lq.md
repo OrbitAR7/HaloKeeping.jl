@@ -14,12 +14,12 @@ phase with the reference, which x-axis crossing does not.
 | Davis 2017 low (1 km, 1 cm/s) | LQ, phase-free (tuned) | 1.119 [1.108, 1.132] | 1.050 [0.996, 1.081] |
 | Davis 2017 low (1 km, 1 cm/s) | LQ, phase-holding (tuned) | 1.124 [1.112, 1.135] | 1.054 [1.005, 1.100] |
 | Davis 2017 low (1 km, 1 cm/s) | Floquet mode | 0.999 [0.994, 1.003] | 0.996 [0.970, 1.005] |
-| Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-free (tuned) | 1.193 [1.181, 1.205] | 1.388 [1.279, 1.457] |
-| Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-holding (tuned) | 1.114 [1.099, 1.128] | 1.236 [1.126, 1.338] |
-| Davis 2017 medium (10 km, 10 cm/s) | Floquet mode | 1.057 [1.048, 1.066] | 1.302 [1.224, 1.359] |
+| Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-free (tuned) | 1.193 [1.180, 1.204] | 1.368 [1.278, 1.457] |
+| Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-holding (tuned) | 1.114 [1.099, 1.127] | 1.218 [1.123, 1.330] |
+| Davis 2017 medium (10 km, 10 cm/s) | Floquet mode | 1.057 [1.048, 1.066] | 1.283 [1.222, 1.359] |
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 1.130 [1.120, 1.141] | 1.050 [1.022, 1.072] |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0.656 [0.640, 0.671] | 0.425 [0.340, 0.456] |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 1.000 [0.996, 1.005] | 1.005 [0.981, 1.023] |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0.656 [0.640, 0.670] | 0.425 [0.340, 0.456] |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 1.000 [0.995, 1.005] | 1.005 [0.981, 1.023] |
 
 **Tuning.** The weights are Bryson's rule values σ_r (km) and σ_v (mm/s) with σ_u = 10.0 mm/s
 (only the ratios matter), on a grid of 9 by 9 from 3 to 10⁵. The table gives the tuned
@@ -35,5 +35,5 @@ means the least-ΔV weights lie at or beyond it.
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-free | 1000 | 100000 | 0.680 | yes |
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-holding | 100 | 3000 | 1.168 | no |
 
-*commit 7568d7f; Julia 1.12.3, 8 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 4092 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-01 22:58*
+*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1209 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 04:03*
 

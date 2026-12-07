@@ -6,10 +6,13 @@ minimum maneuver) on the CR3BP 9:2 NRHO, 50 revolutions, 1000 trials per row wit
 seeds 1 to 1000. Truth: CR3BP plus cannonball SRP (25 848 kg, 50 m², Cr 2; Cr error
 10% per trial, area error 5% per maneuver, 1σ). The targeter models nominal SRP.
 Values in m/s per year; intervals are 95% percentile bootstrap (2000 replicates).
-Failed trials are counted, and left out of the statistics. The targeter rejects
-any converged burn above 2 m/s and falls back to a shorter horizon (see
-`XAxisCrossing`). Without that guard, about 1% of medium-error trials under the
-per-axis reading accepted a spurious 6 to 40 m/s solution and left the orbit.
+Failed trials are counted, and left out of the statistics. The targeter accepts
+a converged burn only if the orbit it predicts stays like the reference up to
+the target, and otherwise falls back to a shorter horizon (see `XAxisCrossing`).
+Without such a check, about 1% of medium-error trials under the per-axis reading
+accepted a spurious 6 to 40 m/s solution and left the orbit. How often each
+horizon is used is tabulated in the row "x-axis crossing at Davis et al.'s high
+navigation level".
 "Davis" is Table 7 of Davis et al. (AAS 17-269), rp = 3233 km, 500 trials.
 
 | navigation | reading of navigation 3σ | fixed execution error | navigation mode | failed | mean [95% CI] | median | σ | p99 [95% CI] | Davis mean (σ) | ratio of means |
@@ -18,12 +21,12 @@ per-axis reading accepted a spurious 6 to 40 m/s solution and left the orbit.
 | low (1 km, 1 cm/s) | 3σ per axis | Gaussian, 0.1 mm/s per axis | truth displaced (paper) | 0 of 1000 | 0.351 [0.348, 0.354] | 0.349 | 0.039 | 0.455 [0.433, 0.459] | 0.19 (0.05) | 1.85 |
 | low (1 km, 1 cm/s) | 3σ of the vector length | 0.3 mm/s, random direction | truth displaced (paper) | 0 of 1000 | 0.203 [0.201, 0.205] | 0.202 | 0.024 | 0.267 [0.258, 0.276] | 0.19 (0.05) | 1.07 |
 | low (1 km, 1 cm/s) | 3σ of the vector length | Gaussian, 0.1 mm/s per axis | truth displaced (paper) | 0 of 1000 | 0.203 [0.201, 0.204] | 0.203 | 0.024 | 0.261 [0.256, 0.270] | 0.19 (0.05) | 1.07 |
-| medium (10 km, 10 cm/s) | 3σ per axis | 0.3 mm/s, random direction | truth displaced (paper) | 0 of 1000 | 3.752 [3.717, 3.791] | 3.683 | 0.594 | 5.907 [5.481, 6.143] | 1.88 (0.45) | 2.00 |
-| medium (10 km, 10 cm/s) | 3σ per axis | Gaussian, 0.1 mm/s per axis | truth displaced (paper) | 0 of 1000 | 3.754 [3.718, 3.793] | 3.687 | 0.603 | 5.897 [5.480, 6.198] | 1.88 (0.45) | 2.00 |
-| medium (10 km, 10 cm/s) | 3σ of the vector length | 0.3 mm/s, random direction | truth displaced (paper) | 0 of 1000 | 2.089 [2.074, 2.104] | 2.074 | 0.241 | 2.662 [2.622, 2.770] | 1.88 (0.45) | 1.11 |
-| medium (10 km, 10 cm/s) | 3σ of the vector length | Gaussian, 0.1 mm/s per axis | truth displaced (paper) | 0 of 1000 | 2.093 [2.078, 2.107] | 2.084 | 0.238 | 2.666 [2.596, 2.758] | 1.88 (0.45) | 1.11 |
+| medium (10 km, 10 cm/s) | 3σ per axis | 0.3 mm/s, random direction | truth displaced (paper) | 0 of 1000 | 3.750 [3.715, 3.788] | 3.682 | 0.591 | 5.884 [5.481, 6.143] | 1.88 (0.45) | 1.99 |
+| medium (10 km, 10 cm/s) | 3σ per axis | Gaussian, 0.1 mm/s per axis | truth displaced (paper) | 0 of 1000 | 3.753 [3.718, 3.792] | 3.686 | 0.600 | 5.834 [5.480, 6.198] | 1.88 (0.45) | 2.00 |
+| medium (10 km, 10 cm/s) | 3σ of the vector length | 0.3 mm/s, random direction | truth displaced (paper) | 0 of 1000 | 2.089 [2.074, 2.103] | 2.074 | 0.241 | 2.662 [2.622, 2.770] | 1.88 (0.45) | 1.11 |
+| medium (10 km, 10 cm/s) | 3σ of the vector length | Gaussian, 0.1 mm/s per axis | truth displaced (paper) | 0 of 1000 | 2.093 [2.078, 2.107] | 2.084 | 0.238 | 2.666 [2.593, 2.758] | 1.88 (0.45) | 1.11 |
 | low (1 km, 1 cm/s) | 3σ per axis | 0.3 mm/s, random direction | knowledge only | 0 of 1000 | 0.386 [0.383, 0.389] | 0.384 | 0.048 | 0.513 [0.494, 0.523] | 0.19 (0.05) | 2.03 |
-| medium (10 km, 10 cm/s) | 3σ per axis | 0.3 mm/s, random direction | knowledge only | 0 of 1000 | 4.197 [4.148, 4.245] | 4.072 | 0.764 | 6.912 [6.590, 7.289] | 1.88 (0.45) | 2.23 |
+| medium (10 km, 10 cm/s) | 3σ per axis | 0.3 mm/s, random direction | knowledge only | 0 of 1000 | 4.195 [4.148, 4.243] | 4.072 | 0.763 | 6.877 [6.440, 7.289] | 1.88 (0.45) | 2.23 |
 
 **Agreement within a factor of two** (the acceptance criterion: ratio of means between 0.5 and 2;
 the interval is the bootstrap interval of our mean divided by the paper's mean):
@@ -32,7 +35,7 @@ the interval is the bootstrap interval of our mean divided by the paper's mean):
 - low, 3σ per axis, Gaussian, 0.1 mm/s per axis: ratio 1.85 [1.83, 1.86], within
 - low, 3σ of the vector length, 0.3 mm/s, random direction: ratio 1.07 [1.06, 1.08], within
 - low, 3σ of the vector length, Gaussian, 0.1 mm/s per axis: ratio 1.07 [1.06, 1.07], within
-- medium, 3σ per axis, 0.3 mm/s, random direction: ratio 2.00 [1.98, 2.02], within, interval reaches the limit
+- medium, 3σ per axis, 0.3 mm/s, random direction: ratio 1.99 [1.98, 2.01], within, interval reaches the limit
 - medium, 3σ per axis, Gaussian, 0.1 mm/s per axis: ratio 2.00 [1.98, 2.02], within, interval reaches the limit
 - medium, 3σ of the vector length, 0.3 mm/s, random direction: ratio 1.11 [1.10, 1.12], within
 - medium, 3σ of the vector length, Gaussian, 0.1 mm/s per axis: ratio 1.11 [1.11, 1.12], within
@@ -40,8 +43,8 @@ the interval is the bootstrap interval of our mean divided by the paper's mean):
 **Verdict.** Within a factor of two under either reading of the paper's navigation "3σ". Under
 the vector-length reading the agreement is within about 10% (ratios 1.07 and 1.11). That reading
 was added after the per-axis results had been seen. Under the per-axis reading, which was chosen
-first, the low-error case is at 1.86 and the medium-error case is at the limit, 2.00 (interval
-1.98 to 2.02). Neither reading is taken as the verdict on its own; both are reported.
+first, the low-error case is at 1.86 and the medium-error case is at the limit, 1.99 (interval
+1.98 to 2.01). Neither reading is taken as the verdict on its own; both are reported.
 
 **Trend with navigation error** (medium over low, paper: 1.88/0.19 = 9.9):
 
@@ -66,5 +69,5 @@ first, the low-error case is at 1.86 and the medium-error case is at the limit, 
 | trials, length | 500, 50 revolutions | 1000, 50 revolutions |
 | ΔV counted | total stationkeeping ΔV per trial, normalized by propagation time | commanded ΔV, normalized by time flown |
 
-*commit f1aa72a; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 2693 s for 10000 trials run now, 0 more loaded from checkpoints; 2026-12-01 19:46*
+*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 8 s for 0 trials run now, 10000 more loaded from checkpoints; 2026-12-07 04:31*
 

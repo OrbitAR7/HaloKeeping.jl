@@ -150,31 +150,41 @@ end
 # -----------------------------------------------------------------------------
 
 function along_orbit_figure()
-    fig = Figure(size = (760, 420))
-    ax = Axis(fig[1, 1]; xlabel = "phase after apolune (fraction of the period)",
-              ylabel = "RMS spread: Monte Carlo / linear",
-              title = "Where linear propagation of the dispersion departs along the orbit")
-    vlines!(ax, [0.5]; color = :gray60, linestyle = :dot)
-    text!(ax, 0.51, 1.04; text = "perilune", fontsize = 11, color = :gray30)
-    hlines!(ax, [1.0]; color = :gray40, linestyle = :dash)
-    styles = Dict(1.0 => (GREEN, :circle), 3.0 => (BLUE, :rect), 10.0 => (VERMILION, :utriangle))
-    for s in (1.0, 3.0, 10.0)
+    fig = Figure(size = (980, 430))
+    full = Axis(fig[1, 1]; xlabel = "phase after apolune (fraction of the period)",
+                ylabel = "RMS spread: Monte Carlo / linear", title = "one revolution")
+    zoom = Axis(fig[1, 2]; xlabel = "phase after apolune", title = "around perilune")
+    styles = Dict(1.0 => (GREEN, :circle), 3.0 => (BLUE, :rect), 5.0 => (ORANGE, :diamond),
+                  7.0 => (PURPLE, :xcross), 10.0 => (VERMILION, :utriangle))
+    for ax in (full, zoom)
+        vlines!(ax, [0.5]; color = :gray60, linestyle = :dot)
+        hlines!(ax, [1.0]; color = :gray40, linestyle = :dash)
+    end
+    text!(full, 0.51, 1.06; text = "perilune", fontsize = 11, color = :gray30)
+    for s in (1.0, 3.0, 5.0, 7.0, 10.0)
         rows = read_table("linearity_along_orbit.md", "| phase |"; after = @sprintf("**s = %.0f.**", s))
         ph = [num(r["phase"]) for r in rows]
         col, mk = styles[s]
         v = [num(r["MC/linear v"]) for r in rows]
         p = [num(r["MC/linear r"]) for r in rows]
-        scatterlines!(ax, ph, v; color = col, marker = mk, markersize = 8,
-                      label = @sprintf("s = %g, velocity", s))
-        lines!(ax, ph, p; color = col, linestyle = :dash, label = @sprintf("s = %g, position", s))
-        if s == 10.0
-            so = [num(r["2nd/linear v"]) for r in rows]
-            lines!(ax, ph, so; color = BLACK, linestyle = :dot, label = "s = 10, velocity, second order")
+        for (ax, sel) in ((full, trues(length(ph))), (zoom, 0.45 .<= ph .<= 0.55))
+            scatterlines!(ax, ph[sel], v[sel]; color = col, marker = mk, markersize = 6,
+                          label = ax === full ? @sprintf("s = %g, velocity", s) : nothing)
+            s in (1.0, 3.0, 10.0) && lines!(ax, ph[sel], p[sel]; color = col, linestyle = :dash,
+                                            label = ax === full ? @sprintf("s = %g, position", s) : nothing)
+            if s == 10.0
+                so = [num(r["2nd/linear v"]) for r in rows]
+                lines!(ax, ph[sel], so[sel]; color = BLACK, linestyle = :dot,
+                       label = ax === full ? "s = 10, velocity, second order" : nothing)
+            end
         end
     end
-    xlims!(ax, 0, 1.02)
-    Legend(fig[1, 2], ax, "s = navigation and insertion error,\nin multiples of Davis et al.'s\nlow level"; framevisible = false,
-           labelsize = 11, titlesize = 11, titlefont = :regular)
+    xlims!(full, 0, 1.02)
+    xlims!(zoom, 0.45, 0.55)
+    linkyaxes!(full, zoom)
+    Legend(fig[1, 3], full, "s = navigation and insertion error,\nin multiples of Davis et al.'s\nlow level";
+           framevisible = false, labelsize = 11, titlesize = 11, titlefont = :regular)
+    Label(fig[0, 1:2], "Where linear propagation of the dispersion departs along the orbit"; font = :bold)
     save(joinpath(FIGS, "linearity_along_orbit.png"), fig; px_per_unit = 2)
     save(joinpath(FIGS, "linearity_along_orbit.pdf"), fig)
 end
