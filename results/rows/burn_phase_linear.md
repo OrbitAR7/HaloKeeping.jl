@@ -42,5 +42,5 @@ Monte Carlo harness maneuvers at apolune.
 | 0.80 | 3.6091 | 3.6154 | 3.2070 | 1000, 1e+09 | 1.125 | 0.998 |
 | 0.90 | 3.5737 | 3.5788 | 3.1736 | 1000, 1e+09 | 1.126 | 0.999 |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 1 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 28 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 02:12*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 8 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:45*
 

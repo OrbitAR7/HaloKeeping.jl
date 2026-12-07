@@ -46,7 +46,7 @@ Monte Carlo harness maneuvers at apolune.
 | 0.80 | 3.6091 | 3.6154 | 3.2070 | 1000, 1e+09 | 1.125 | 0.998 |
 | 0.90 | 3.5737 | 3.5788 | 3.1736 | 1000, 1e+09 | 1.126 | 0.999 |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 1 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 28 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 02:12*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 8 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:45*
 
 
 ## Annual ΔV by controller and error set
@@ -75,7 +75,7 @@ SRP. The LQ weights were tuned on seeds 1001 to 1200 (next table).
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 0 of 1000 | 0.683 [0.678, 0.689] | 0.678 | 0.927 [0.910, 0.952] | 116 |
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0 of 1000 | 1.178 [1.152, 1.206] | 1.084 | 2.289 [2.118, 2.862] | 80 |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1206 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 04:03*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1840 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:29*
 
 
 ## x-axis crossing against tuned LQ, with and without the minimum maneuver
@@ -96,7 +96,7 @@ bootstrap intervals.
 The linear analysis omits desaturation impulses, so its ratio for the Gateway
 baseline covers navigation and execution errors only.
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 830 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-07 04:16*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 919 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:44*
 
 
 ## x-axis crossing against tuned linear-quadratic control
@@ -136,7 +136,7 @@ means the least-ΔV weights lie at or beyond it.
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-free | 1000 | 100000 | 0.680 | yes |
 | Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-holding | 100 | 3000 | 1.168 | no |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1209 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 04:03*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1843 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:29*
 
 
 ## x-axis crossing at Davis et al.'s high navigation level
@@ -171,7 +171,7 @@ corrector does not converge or its solution fails the orbit check.
 | medium (10 km, 10 cm/s) | 200 | 10000 | 47.2% | 50.7% | 2.1% | 0.0% | 0.0% |
 | high (100 km, 100 cm/s) | 200 | 10000 | 2.7% | 11.4% | 43.7% | 42.1% | 0.0% |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 159 s for 0 trials run now, 2200 more loaded from checkpoints; 2026-12-07 04:30*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 796 s for 2200 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:38*
 
 
 ## Budget of annual ΔV by error source, next to Davis et al. (2017) Table 5
@@ -210,7 +210,7 @@ like with like; the navigation rows compare only the pattern.
 | SRP | 0.001 | 0.0% | 0.001 | 0.0% | 0.01 |
 | all of the above together | 0.355 | 100% | 0.205 | 100% | (no quiet-only total given) |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 6 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 03:42*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 6 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:58*
 
 
 ## Linear covariance analysis against Monte Carlo, by size of the navigation error
@@ -241,7 +241,7 @@ prediction (ratio 1.000, interval 0.993 to 1.007), within the 10% required.
 medium level, the Monte Carlo mean is 5.9% above the linear one. The 99th percentile departs
 first and further: it is within 2% up to s = 3 and 29% above the linear value at s = 10.
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 1245 s for 5000 trials run now, 0 more loaded from checkpoints; 2026-12-07 03:42*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 1237 s for 5000 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:58*
 
 
 ## Where linear propagation of the dispersion departs along the orbit
@@ -441,7 +441,7 @@ at 0.5.
 - s = 7: phase 0.500 (3249 km from the Moon); largest difference 9% at phase 0.500.
 - s = 10: phase 0.500 (3249 km from the Moon); largest difference 14% at phase 0.500.
 
-*commit 11a5c26+dirty; Julia 1.12.3, 4 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 10000s+1 to 10000s+4000; run time 20 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 02:15*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 10000s+1 to 10000s+4000; run time 4 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:45*
 
 
 ## Comparison with Davis et al. (2017): x-axis crossing control, quiet spacecraft
@@ -515,6 +515,6 @@ first, the low-error case is at 1.86 and the medium-error case is at the limit, 
 | trials, length | 500, 50 revolutions | 1000, 50 revolutions |
 | ΔV counted | total stationkeeping ΔV per trial, normalized by propagation time | commanded ΔV, normalized by time flown |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 8 s for 0 trials run now, 10000 more loaded from checkpoints; 2026-12-07 04:31*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 6314 s for 10000 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:24*
 
 

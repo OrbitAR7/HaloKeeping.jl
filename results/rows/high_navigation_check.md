@@ -30,5 +30,5 @@ corrector does not converge or its solution fails the orbit check.
 | medium (10 km, 10 cm/s) | 200 | 10000 | 47.2% | 50.7% | 2.1% | 0.0% | 0.0% |
 | high (100 km, 100 cm/s) | 200 | 10000 | 2.7% | 11.4% | 43.7% | 42.1% | 0.0% |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 159 s for 0 trials run now, 2200 more loaded from checkpoints; 2026-12-07 04:30*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 796 s for 2200 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:38*
 

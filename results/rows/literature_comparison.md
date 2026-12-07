@@ -69,5 +69,5 @@ first, the low-error case is at 1.86 and the medium-error case is at the limit, 
 | trials, length | 500, 50 revolutions | 1000, 50 revolutions |
 | ΔV counted | total stationkeeping ΔV per trial, normalized by propagation time | commanded ΔV, normalized by time flown |
 
-*commit 11a5c26+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 8 s for 0 trials run now, 10000 more loaded from checkpoints; 2026-12-07 04:31*
+*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 6314 s for 10000 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:24*
 
