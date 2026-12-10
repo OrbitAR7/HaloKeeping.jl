@@ -70,12 +70,12 @@ SRP. The LQ weights were tuned on seeds 1001 to 1200 (next table).
 | Davis 2017 medium (10 km, 10 cm/s) | Floquet mode | 0 of 1000 | 3.557 [3.533, 3.582] | 3.527 | 4.491 [4.401, 4.553] | 288 |
 | Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-free (tuned) | 0 of 1000 | 3.152 [3.125, 3.178] | 3.135 | 4.214 [4.073, 4.459] | 231 |
 | Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-holding (tuned) | 0 of 1000 | 3.374 [3.339, 3.417] | 3.329 | 4.732 [4.416, 5.063] | 222 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | x-axis crossing | 0 of 1000 | 0.772 [0.767, 0.777] | 0.770 | 0.973 [0.953, 0.984] | 131 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 0 of 1000 | 0.772 [0.767, 0.778] | 0.770 | 0.968 [0.952, 0.987] | 129 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 0 of 1000 | 0.683 [0.678, 0.689] | 0.678 | 0.927 [0.910, 0.952] | 116 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0 of 1000 | 1.178 [1.152, 1.206] | 1.084 | 2.289 [2.118, 2.862] | 80 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | x-axis crossing | 0 of 1000 | 0.784 [0.779, 0.790] | 0.781 | 0.992 [0.974, 1.009] | 123 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 0 of 1000 | 0.784 [0.778, 0.789] | 0.781 | 0.991 [0.973, 1.006] | 128 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 0 of 1000 | 0.687 [0.682, 0.693] | 0.681 | 0.932 [0.900, 0.953] | 121 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0 of 1000 | 1.186 [1.163, 1.210] | 1.098 | 2.499 [2.144, 2.910] | 80 |
 
-*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1840 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:29*
+*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1229 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-10 21:09*
 
 
 ## x-axis crossing against tuned LQ, with and without the minimum maneuver
@@ -91,12 +91,12 @@ bootstrap intervals.
 |---|---|---|---|
 | Davis 2017 low (1 km, 1 cm/s) | 1.119 [1.108, 1.132] | 1.114 [1.106, 1.121] | 1.116 |
 | Davis 2017 medium (10 km, 10 cm/s) | 1.193 [1.180, 1.204] | 1.190 [1.180, 1.199] | 1.126 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | 1.130 [1.120, 1.141] | 1.125 [1.119, 1.131] | 1.127 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | 1.141 [1.131, 1.152] | 1.124 [1.118, 1.131] | 1.127 |
 
 The linear analysis omits desaturation impulses, so its ratio for the Gateway
 baseline covers navigation and execution errors only.
 
-*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 919 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:44*
+*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 876 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-10 21:24*
 
 
 ## x-axis crossing against tuned linear-quadratic control
@@ -118,9 +118,9 @@ phase with the reference, which x-axis crossing does not.
 | Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-free (tuned) | 1.193 [1.180, 1.204] | 1.368 [1.278, 1.457] |
 | Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-holding (tuned) | 1.114 [1.099, 1.127] | 1.218 [1.123, 1.330] |
 | Davis 2017 medium (10 km, 10 cm/s) | Floquet mode | 1.057 [1.048, 1.066] | 1.283 [1.222, 1.359] |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 1.130 [1.120, 1.141] | 1.050 [1.022, 1.072] |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0.656 [0.640, 0.670] | 0.425 [0.340, 0.456] |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 1.000 [0.995, 1.005] | 1.005 [0.981, 1.023] |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 1.141 [1.131, 1.152] | 1.064 [1.033, 1.105] |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0.661 [0.647, 0.674] | 0.397 [0.341, 0.463] |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 1.001 [0.996, 1.006] | 1.001 [0.985, 1.023] |
 
 **Tuning.** The weights are Bryson's rule values σ_r (km) and σ_v (mm/s) with σ_u = 10.0 mm/s
 (only the ratios matter), on a grid of 9 by 9 from 3 to 10⁵. The table gives the tuned
@@ -133,10 +133,87 @@ means the least-ΔV weights lie at or beyond it.
 | Davis 2017 low (1 km, 1 cm/s) | phase-holding | 1000 | 10000 | 0.314 | no |
 | Davis 2017 medium (10 km, 10 cm/s) | phase-free | 300 | 100000 | 3.148 | yes |
 | Davis 2017 medium (10 km, 10 cm/s) | phase-holding | 100 | 3000 | 3.340 | no |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-free | 1000 | 100000 | 0.680 | yes |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-holding | 100 | 3000 | 1.168 | no |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-free | 1000 | 100000 | 0.693 | yes |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | phase-holding | 100 | 3000 | 1.181 | no |
 
-*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1843 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:29*
+*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1232 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-10 21:09*
+
+
+## Annual ΔV with a filter in the loop and with injected error
+
+Annual stationkeeping ΔV (m/s per year) with a filter in the loop and with
+injected navigation error, same setup as the previous table (x-axis crossing
+control, Gateway baseline errors, 50 revolutions), 95% bootstrap intervals.
+Injected errors are knowledge errors (the controller sees them, the spacecraft
+is not moved), drawn independently at each maneuver, except in the last row,
+which follows Davis et al.'s procedure.
+
+| navigation | trials | failed | mean [95% CI] | median | p99 [95% CI] | largest distance from the orbit, p99 (km) |
+|---|---|---|---|---|---|---|
+| EKF, three 8-hour passes per revolution | 1000 | 0 | 0.755 [0.750, 0.761] | 0.751 | 0.987 [0.960, 1.024] | 125 |
+| UKF, three 8-hour passes per revolution | 200 | 0 | 0.757 [0.746, 0.768] | 0.751 | 0.942 [0.920, 0.982] | 125 |
+| injected, the filter's average covariance (three passes) | 1000 | 0 | 0.785 [0.779, 0.790] | 0.786 | 0.999 [0.974, 1.025] | 121 |
+| injected, isotropic of the same size (three passes) | 1000 | 0 | 0.786 [0.780, 0.791] | 0.784 | 1.000 [0.978, 1.025] | 132 |
+| EKF, continuous to the data cutoff | 1000 | 0 | 0.753 [0.748, 0.759] | 0.751 | 0.948 [0.940, 0.977] | 129 |
+| injected, the filter's average covariance (continuous) | 1000 | 0 | 0.789 [0.784, 0.795] | 0.789 | 1.001 [0.977, 1.036] | 127 |
+| injected, isotropic of the same size (continuous) | 1000 | 0 | 0.785 [0.779, 0.790] | 0.784 | 1.007 [0.979, 1.050] | 133 |
+| EKF, continuous, none within 24 h of perilune | 1000 | 0 | 0.757 [0.751, 0.762] | 0.754 | 0.957 [0.949, 0.988] | 122 |
+| EKF, three passes, pre-maneuver desaturation before the last pass | 1000 | 0 | 0.701 [0.696, 0.706] | 0.699 | 0.905 [0.892, 0.931] | 129 |
+| injected, Davis et al. 2022 (1.5 km, 0.8 cm/s, 3σ per axis), displacing the spacecraft | 1000 | 0 | 0.784 [0.779, 0.790] | 0.781 | 0.992 [0.974, 1.009] | 123 |
+
+**Paired ratios** over the same seeds (2000 bootstrap replicates). The filter
+against injection with its own average covariance is the reduction test: the
+same knowledge-error covariance, but drawn independently at each maneuver.
+
+| comparison | ratio of means [95% CI] | ratio of p99 [95% CI] |
+|---|---|---|
+| EKF / injected with its covariance, three passes | 0.963 [0.953, 0.972] | 0.988 [0.953, 1.037] |
+| isotropic / full covariance, injected, three passes | 1.001 [0.993, 1.010] | 1.001 [0.967, 1.039] |
+| EKF / injected with its covariance, continuous | 0.954 [0.945, 0.964] | 0.946 [0.914, 0.986] |
+| isotropic / full covariance, injected, continuous | 0.994 [0.986, 1.002] | 1.005 [0.969, 1.052] |
+| continuous / three passes (EKF) | 0.997 [0.987, 1.008] | 0.960 [0.924, 0.998] |
+| continuous without perilune / continuous (EKF) | 1.005 [0.995, 1.015] | 1.010 [0.979, 1.044] |
+| UKF / EKF, three passes | 0.997 [0.989, 1.004] | 0.960 [0.887, 1.009] |
+| desaturation before the last pass / after the cutoff (EKF, three passes) | 0.928 [0.919, 0.936] | 0.917 [0.883, 0.956] |
+| EKF three passes / Davis et al. 2022 injected | 0.963 [0.953, 0.973] | 0.995 [0.964, 1.038] |
+
+*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (UKF 1-200); run time 3148 s for 9200 trials run now, 0 more loaded from checkpoints; 2026-12-10 20:48*
+
+
+## Navigation filter in the loop: accuracy and consistency
+
+Navigation error at the maneuvers when an EKF (or UKF) estimates the state from
+DSN range and range rate (Newman and Davis, AAS 23-114: 1 m and 0.1 mm/s noise,
+7.5 m range bias per pass, data cutoff 24 h before each maneuver). Gateway
+baseline of Davis et al. (2022) otherwise: desaturations, Gates execution
+errors, x-axis crossing control, 50 revolutions. RMS errors and the filter's
+1σ are per axis, over maneuvers 2 to 50 of every trial (the first sees the
+insertion error). NEES is the normalized estimation error squared in position
+and velocity (6 degrees of freedom): its average over the first 200 trials at
+each maneuver should lie inside the 95% χ² interval for that many trials, and
+its average over all those maneuvers inside the interval given.
+
+| navigation | trials | failed | samples per revolution | position RMS (km) | position 1σ (km) | velocity RMS (mm/s) | velocity 1σ (mm/s) | mean NEES [95% interval] | maneuvers inside the per-maneuver interval | lag-one correlation, largest |
+|---|---|---|---|---|---|---|---|---|---|---|
+| EKF, three 8-hour passes per revolution | 1000 | 0 | 143 | 0.132 | 0.132 | 3.35 | 3.36 | 5.95 [5.93, 6.07] | 46 of 49 | 0.14 |
+| EKF, continuous to the data cutoff | 1000 | 0 | 796 | 0.056 | 0.056 | 3.25 | 3.24 | 5.84 [5.93, 6.07] | 45 of 49 | -0.04 |
+| EKF, continuous, none within 24 h of perilune | 1000 | 0 | 509 | 0.084 | 0.084 | 3.27 | 3.26 | 5.96 [5.93, 6.07] | 46 of 49 | 0.02 |
+| UKF, three 8-hour passes per revolution | 200 | 0 | 143 | 0.131 | 0.131 | 3.37 | 3.38 | 5.95 [5.93, 6.07] | 47 of 49 | 0.14 |
+| EKF, three passes, pre-maneuver desaturation before the last pass | 1000 | 0 | 143 | 0.259 | 0.259 | 2.14 | 2.14 | 5.73 [5.93, 6.07] | 38 of 49 | 0.02 |
+
+**Shape of the average covariance.** The square roots of the eigenvalues of the
+filter's average position and velocity covariance at the maneuvers, largest
+first. An isotropic error has three equal values.
+
+| navigation | position (km) | velocity (mm/s) |
+|---|---|---|
+| EKF, three 8-hour passes per revolution | 0.215, 0.064, 0.045 | 3.59, 3.25, 3.24 |
+| EKF, continuous to the data cutoff | 0.071, 0.047, 0.046 | 3.26, 3.24, 3.23 |
+| EKF, continuous, none within 24 h of perilune | 0.130, 0.051, 0.044 | 3.32, 3.23, 3.23 |
+| UKF, three 8-hour passes per revolution | 0.213, 0.066, 0.047 | 3.60, 3.26, 3.26 |
+| EKF, three passes, pre-maneuver desaturation before the last pass | 0.439, 0.088, 0.010 | 3.66, 0.60, 0.11 |
+
+*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (UKF and NEES 1-200); run time 1753 s for 4200 trials run now, 0 more loaded from checkpoints; 2026-12-10 20:25*
 
 
 ## x-axis crossing at Davis et al.'s high navigation level

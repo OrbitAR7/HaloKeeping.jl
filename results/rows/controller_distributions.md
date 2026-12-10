@@ -19,10 +19,10 @@ SRP. The LQ weights were tuned on seeds 1001 to 1200 (next table).
 | Davis 2017 medium (10 km, 10 cm/s) | Floquet mode | 0 of 1000 | 3.557 [3.533, 3.582] | 3.527 | 4.491 [4.401, 4.553] | 288 |
 | Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-free (tuned) | 0 of 1000 | 3.152 [3.125, 3.178] | 3.135 | 4.214 [4.073, 4.459] | 231 |
 | Davis 2017 medium (10 km, 10 cm/s) | LQ, phase-holding (tuned) | 0 of 1000 | 3.374 [3.339, 3.417] | 3.329 | 4.732 [4.416, 5.063] | 222 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | x-axis crossing | 0 of 1000 | 0.772 [0.767, 0.777] | 0.770 | 0.973 [0.953, 0.984] | 131 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 0 of 1000 | 0.772 [0.767, 0.778] | 0.770 | 0.968 [0.952, 0.987] | 129 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 0 of 1000 | 0.683 [0.678, 0.689] | 0.678 | 0.927 [0.910, 0.952] | 116 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0 of 1000 | 1.178 [1.152, 1.206] | 1.084 | 2.289 [2.118, 2.862] | 80 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | x-axis crossing | 0 of 1000 | 0.784 [0.779, 0.790] | 0.781 | 0.992 [0.974, 1.009] | 123 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | Floquet mode | 0 of 1000 | 0.784 [0.778, 0.789] | 0.781 | 0.991 [0.973, 1.006] | 128 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-free (tuned) | 0 of 1000 | 0.687 [0.682, 0.693] | 0.681 | 0.932 [0.900, 0.953] | 121 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | LQ, phase-holding (tuned) | 0 of 1000 | 1.186 [1.163, 1.210] | 1.098 | 2.499 [2.144, 2.910] | 80 |
 
-*commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1840 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-07 22:29*
+*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (tuning 1001-1200); run time 1229 s for 104400 trials run now, 0 more loaded from checkpoints; 2026-12-10 21:09*
 
