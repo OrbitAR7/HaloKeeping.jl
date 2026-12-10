@@ -102,12 +102,28 @@ simulate_noise_free
 ## Monte Carlo
 
 ```@docs
+Navigation
 InjectedNavigation
+InjectedCovariance
 davis2017_navigation
 MonteCarloSetup
 run_trial
 run_monte_carlo
 summarize
+```
+
+## Navigation filter in the loop
+
+```@docs
+FilterNavigation
+GroundTracking
+newman_davis_tracking
+DSN_COMPLEXES
+EARTH_ROTATION_RATE
+EARTH_RADIUS_KM
+station_state
+elevation
+range_and_rate
 ```
 
 ## Linear covariance analysis

@@ -7,7 +7,8 @@
 # scripts/checkpoints/ and resume when rerun.
 
 const SCRIPTS = ["literature_comparison.jl", "high_navigation_check.jl", "linear_covariance.jl",
-                 "controller_comparison.jl", "burn_phase_linear.jl", "linearity_along_orbit.jl", "figures.jl"]
+                 "controller_comparison.jl", "filter_in_the_loop.jl", "burn_phase_linear.jl", "linearity_along_orbit.jl",
+                 "figures.jl"]
 
 for s in SCRIPTS
     @info "running $s"

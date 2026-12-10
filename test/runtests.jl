@@ -30,6 +30,7 @@ end
     include("test_disturbances.jl")
     include("test_control.jl")
     include("test_montecarlo.jl")
+    include("test_navigation.jl")
     include("test_lincov.jl")
     FULL_TESTS && include("test_literature_slow.jl")
 end

@@ -10,6 +10,7 @@
 
 using HaloKeeping
 using Dates, Printf, Serialization, Statistics
+using Random: Xoshiro
 import Pkg
 
 const ROOT = normpath(joinpath(@__DIR__, ".."))
@@ -122,4 +123,27 @@ function run_checkpointed(name::AbstractString, key::AbstractString, setup, seed
         @info "checkpoint" name finished = count(s -> haskey(done, s), seeds) of = length(seeds)
     end
     return [done[s] for s in seeds]
+end
+
+# -----------------------------------------------------------------------------
+# Summaries
+# -----------------------------------------------------------------------------
+
+fmt(e) = @sprintf("%.3f [%.3f, %.3f]", e.value, e.lo, e.hi)
+annual(rs) = [r.annual_dv_mps for r in rs if !r.failed]
+
+# paired bootstrap of the ratio of a statistic of annual ΔV between two runs on the same seeds
+function paired_ratio(a, b, stat; B = 2000, rng = Xoshiro(7))
+    ok = [i for i in eachindex(a) if !a[i].failed && !b[i].failed]
+    x = [a[i].annual_dv_mps for i in ok]
+    y = [b[i].annual_dv_mps for i in ok]
+    θ = stat(x) / stat(y)
+    reps = Float64[]
+    n = length(ok)
+    for _ in 1:B
+        idx = rand(rng, 1:n, n)
+        push!(reps, stat(x[idx]) / stat(y[idx]))
+    end
+    sort!(reps)
+    return θ, reps[round(Int, 0.025B)], reps[round(Int, 0.975B)]
 end

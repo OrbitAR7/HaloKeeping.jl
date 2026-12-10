@@ -2,8 +2,9 @@
     HaloKeeping
 
 Closed-loop stationkeeping analysis for the Earth-Moon 9:2 near-rectilinear halo
-orbit (NRHO): navigation and maneuver execution errors, linear covariance analysis
-checked against nonlinear Monte Carlo, and attribution of annual ΔV to its sources.
+orbit (NRHO): navigation (injected errors or a filter processing simulated ground
+tracking) and maneuver execution errors, linear covariance analysis checked
+against nonlinear Monte Carlo, and attribution of annual ΔV to its sources.
 
 # Units and frames
 
@@ -26,13 +27,14 @@ The system constants (gravitational parameters and `l*`) are those of
 module HaloKeeping
 
 using LinearAlgebra
-using Random: AbstractRNG, Xoshiro, randn
+using Random: AbstractRNG, Xoshiro, rand, randn
 using Statistics: quantile, std
 using StaticArrays
 using OrdinaryDiffEqVerner
 using OrbitalMechanics: CR3BPSystem, EARTH_MOON, cr3bp_eom, cr3bp_jacobian
 import OrbitalMechanics: jacobi_constant, monodromy, stability_index
 import LiouvilleMixtures
+import EstimationToolkit as ET
 using LiouvilleMixtures: nrho_9_2, bootstrap, MCEstimate, propagate_tensors
 
 export SYSTEM, SECONDS_PER_DAY, SYNODIC_MONTH_DAYS
@@ -54,7 +56,9 @@ export ProcessNoise, sample_process_acceleration, process_noise_cov, davis2017_s
 export B_VEL, Controller, NoControl, command, xz_crossing, same_orbit
 export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
 export OrbitTable, orbit_distance, simulate_noise_free
-export InjectedNavigation, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize
+export Navigation, InjectedNavigation, InjectedCovariance, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize
+export EARTH_ROTATION_RATE, EARTH_RADIUS_KM, DSN_COMPLEXES, GroundTracking, newman_davis_tracking
+export station_state, elevation, range_and_rate, FilterNavigation
 export section_projection, linear_gain, expected_norm, lincov_recursion, lincov, lincov_samples
 export second_order_moments, reference_tensors
 
@@ -64,6 +68,7 @@ include("reference.jl")
 include("disturbances.jl")
 include("control.jl")
 include("montecarlo.jl")
+include("navigation.jl")
 include("lincov.jl")
 
 end # module

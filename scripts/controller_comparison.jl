@@ -96,25 +96,6 @@ for es in error_sets, (cname, c) in controllers(es)
                                                 setup(es, c), SEEDS)
 end
 
-fmt(e) = @sprintf("%.3f [%.3f, %.3f]", e.value, e.lo, e.hi)
-annual(rs) = [r.annual_dv_mps for r in rs if !r.failed]
-
-# paired bootstrap of the ratio of a statistic between two controllers on the same seeds
-function paired_ratio(a, b, stat; B = 2000, rng = Xoshiro(7))
-    ok = [i for i in eachindex(a) if !a[i].failed && !b[i].failed]
-    x = [a[i].annual_dv_mps for i in ok]
-    y = [b[i].annual_dv_mps for i in ok]
-    θ = stat(x) / stat(y)
-    reps = Float64[]
-    n = length(ok)
-    for _ in 1:B
-        idx = rand(rng, 1:n, n)
-        push!(reps, stat(x[idx]) / stat(y[idx]))
-    end
-    sort!(reps)
-    return θ, reps[round(Int, 0.025B)], reps[round(Int, 0.975B)]
-end
-
 # Row 1: distributions
 io = IOBuffer()
 println(io, """

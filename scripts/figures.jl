@@ -189,7 +189,50 @@ function along_orbit_figure()
     save(joinpath(FIGS, "linearity_along_orbit.pdf"), fig)
 end
 
+# -----------------------------------------------------------------------------
+# Filter in the loop against injected navigation error
+# -----------------------------------------------------------------------------
+
+function filter_figure()
+    rows = read_table("filter_annual_dv.md", "| navigation | trials")
+    kind(name) = startswith(name, "EKF") || startswith(name, "UKF") ? 1 :
+                 occursin("average covariance", name) ? 2 :
+                 occursin("isotropic", name) ? 3 : 4
+    colours = [BLUE, GREEN, ORANGE, BLACK]
+    markers = [:circle, :rect, :diamond, :star5]
+    kinds = ["filter in the loop", "injected, the filter's average covariance",
+             "injected, isotropic of the same size", "injected, Davis et al. 2022 (displaces the spacecraft)"]
+    short(name) = replace(name, "three 8-hour passes per revolution" => "three passes",
+                          "the filter's average covariance" => "filter's covariance",
+                          "isotropic of the same size" => "isotropic",
+                          "pre-maneuver desaturation before the last pass" => "desaturation before the last pass",
+                          r"Davis et al. 2022 \(.*" => "Davis et al. 2022")
+    n = length(rows)
+    fig = Figure(size = (900, 120 + 32n))
+    ax = Axis(fig[1, 1]; xlabel = "annual ΔV (m/s per year)", yreversed = true,
+              yticks = (1:n, [short(r["navigation"]) for r in rows]), ygridvisible = false, xgridvisible = true,
+              xgridstyle = :dot, xgridcolor = (:black, 0.15),
+              title = "Filter in the loop against injected navigation error, 1000 trials per case (UKF 200)")
+    seen = falses(4)
+    for (i, r) in enumerate(rows)
+        k = kind(r["navigation"])
+        m, lo, hi = ci(r["mean [95% CI]"])
+        p = ci(r["p99 [95% CI]"])[1]
+        rangebars!(ax, [i], [lo], [hi]; direction = :x, color = colours[k], whiskerwidth = 6)
+        scatter!(ax, [m], [i]; color = colours[k], marker = markers[k], markersize = 11,
+                 label = seen[k] ? nothing : kinds[k])
+        scatter!(ax, [p], [i]; color = :white, strokecolor = colours[k], strokewidth = 1.5,
+                 marker = markers[k], markersize = 9)
+        seen[k] = true
+    end
+    scatter!(ax, [NaN], [NaN]; color = :white, strokecolor = :gray30, strokewidth = 1.5, label = "99th percentile (open)")
+    Legend(fig[2, 1], ax; framevisible = false, labelsize = 11, nbanks = 3, orientation = :horizontal)
+    save(joinpath(FIGS, "filter_vs_injected.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "filter_vs_injected.pdf"), fig)
+end
+
 controller_figure()
 lincov_size_figure()
 along_orbit_figure()
+filter_figure()
 @info "figures written" dir = FIGS files = readdir(FIGS)

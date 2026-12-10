@@ -303,6 +303,15 @@ random numbers). Following Davis et al. (AAS 17-269, p. 11), a trial:
 6. draws the area error and propagates under the truth SRP to the next apolune
    crossing.
 
+Desaturation impulses are applied in windows that run without a break from one
+maneuver to the next: from the maneuver to mid-revolution, from there to 0.9 of a
+period, and from there to the next apolune crossing. A first version stopped the
+second window at 0.9 of a period and then searched directly for the crossing,
+so the Gateway baseline's desaturation at 0.98 of the period, just before each
+burn, was never applied: 3 impulses per revolution instead of 4. This affected
+the Gateway rows of the controller comparison, which were regenerated (the
+linear analysis has no desaturations). A test now counts the impulses.
+
 Maneuvers follow the spacecraft's own apolune crossings, not the reference's
 clock. Controllers that do not hold phase let the spacecraft drift along the
 orbit, by half a revolution within a year at medium navigation error. On the
@@ -366,6 +375,88 @@ half, and 4.5 revolutions nearly all the rest. At the high level it supplies 3%,
 and 2.5 and 0.5 revolutions supply most burns, so there the controller is in
 effect a short-horizon targeter. Davis et al. do not report how often their
 fallbacks were used.
+
+## Navigation filter in the loop
+
+The injected errors above follow the published stationkeeping studies: an
+independent Gaussian knowledge error at each maneuver. With
+[`FilterNavigation`](@ref) the controller instead sees the estimate of a filter
+that processes simulated ground tracking, so its error is whatever the tracking,
+the desaturations and the execution errors leave.
+
+**Tracking.** Range and range rate from the three Deep Space Network complexes,
+modelled after Newman and Davis (AAS 23-114) and Newman, Davis and Cryan (AAS
+21-345): noise 1 m and 0.1 mm/s (1σ), and a range bias of 7.5 m (1σ) drawn for
+each pass and constant within it. Their uncrewed schedule has three 8-hour
+passes per revolution: after the maneuver, ending 24 h before perilune; from
+24 h after perilune; and ending 24 h before the next maneuver, which is the data
+cutoff for targeting. Their crewed case is tracked continuously. Samples are
+10 minutes apart and need 10° of elevation (both assumed here). Within a pass one
+station tracks at a time, the visible one that will see the longest unbroken run
+of samples on the reference orbit; when it sets, the next takes over with a new
+bias.
+
+A station at latitude ``\varphi`` and east longitude ``\lambda`` on a spherical
+Earth of radius ``R_\oplus`` whose equator is the rotating frame's xy-plane is
+at
+
+```math
+\mathbf{r}_s(t) = (-\mu, 0, 0)^\mathsf{T}
+  + R_\oplus (\cos\varphi\cos\theta,\ \cos\varphi\sin\theta,\ \sin\varphi)^\mathsf{T},
+\qquad \theta = \theta_0 + \lambda + (\omega_\oplus t^* - 1)\, t,
+```
+
+with ``\theta_0`` drawn uniformly for each trial. ``\omega_\oplus t^* - 1`` is the
+Earth's rotation rate relative to the rotating frame in nondimensional units.
+With ``\mathbf{d} = \mathbf{r} - \mathbf{r}_s`` and
+``\mathbf{w} = \mathbf{v} - \dot{\mathbf{r}}_s``, the measurements are
+
+```math
+\rho = \lVert \mathbf{d} \rVert + b, \qquad
+\dot\rho = \frac{\mathbf{d}\cdot\mathbf{w}}{\lVert \mathbf{d} \rVert}.
+```
+
+Both are the same in the rotating and an inertial frame, since the frame's
+rotation adds to ``\mathbf{w}`` a component perpendicular to ``\mathbf{d}``. The
+Jacobian is ``\partial\rho/\partial\mathbf{r} = \hat{\mathbf{d}}^\mathsf{T}``,
+``\partial\dot\rho/\partial\mathbf{r} = (\mathbf{w} - \dot\rho\,\hat{\mathbf{d}})^\mathsf{T}/\lVert\mathbf{d}\rVert``,
+``\partial\dot\rho/\partial\mathbf{v} = \hat{\mathbf{d}}^\mathsf{T}`` and
+``\partial\rho/\partial b = 1``.
+
+Not modelled: light time, media delays, the range-rate bias, the 18° to 29°
+inclination of the Earth's equator to the Moon's orbit, and the mass, SRP-area
+and lunar-gravity mismodelling of Newman and Davis's filter.
+
+**Filter.** EstimationToolkit.jl's EKF, or its UKF as a check, estimates the
+state and the current pass's range bias. Its dynamics are the CR3BP, as for the
+truth, with white process acceleration of Davis et al.'s SRP-equivalent level
+(3.0444e-16 m²/s³ per axis). One integration of state, STM and process-noise
+covariance,
+
+```math
+\dot{\Phi} = A\Phi, \qquad \dot Q = A Q + Q A^\mathsf{T} + B q B^\mathsf{T},
+```
+
+serves the EKF's prediction. The filter knows the epochs of the desaturations and
+adds their covariance (``\sigma^2 I`` in velocity) when it reaches one. At a
+maneuver it adds the commanded impulse to its estimate and the Gates covariance
+of the execution error to its covariance. At the start of each pass the bias
+estimate restarts from zero with the 7.5 m prior. The initial estimate is the
+reference state, with the insertion dispersion as its covariance.
+
+The filter works in scaled coordinates (km, mm/s and metres of range bias). In
+nondimensional units the covariance entries are near ``10^{-16}``, and the UKF's
+fallback that adds ``10^{-10}`` to a covariance that has lost positive
+definiteness would swamp them.
+
+**Comparisons.** Consistency: over 200 trials the average NEES at each maneuver
+should lie in the 95% χ² interval. Reduction: replacing the filter by an injected
+knowledge error with the filter's average covariance at the maneuvers
+([`InjectedCovariance`](@ref)), drawn independently at each maneuver, should give
+the same cost if only the size and shape of the error matter. Any difference
+comes from what independent injection leaves out: the filter's error at one
+maneuver is correlated with the next, and with the true deviation. The results
+are in `results/summary.md`.
 
 ## Linear covariance analysis
 
