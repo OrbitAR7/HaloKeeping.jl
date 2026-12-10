@@ -16,5 +16,5 @@ bootstrap intervals.
 The linear analysis omits desaturation impulses, so its ratio for the Gateway
 baseline covers navigation and execution errors only.
 
-*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 876 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-10 21:24*
+*commit c7b2702; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 773 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-10 22:47*
 

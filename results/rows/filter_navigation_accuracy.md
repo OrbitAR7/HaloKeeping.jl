@@ -31,5 +31,5 @@ first. An isotropic error has three equal values.
 | UKF, three 8-hour passes per revolution | 0.213, 0.066, 0.047 | 3.60, 3.26, 3.26 |
 | EKF, three passes, pre-maneuver desaturation before the last pass | 0.439, 0.088, 0.010 | 3.66, 0.60, 0.11 |
 
-*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (UKF and NEES 1-200); run time 1753 s for 4200 trials run now, 0 more loaded from checkpoints; 2026-12-10 20:25*
+*commit c7b2702; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (UKF and NEES 1-200); run time 1504 s for 4200 trials run now, 0 more loaded from checkpoints; 2026-12-10 21:55*
 

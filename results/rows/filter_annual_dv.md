@@ -36,5 +36,5 @@ same knowledge-error covariance, but drawn independently at each maneuver.
 | desaturation before the last pass / after the cutoff (EKF, three passes) | 0.928 [0.919, 0.936] | 0.917 [0.883, 0.956] |
 | EKF three passes / Davis et al. 2022 injected | 0.963 [0.953, 0.973] | 0.995 [0.964, 1.038] |
 
-*commit 6f89cd3+dirty; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (UKF 1-200); run time 3148 s for 9200 trials run now, 0 more loaded from checkpoints; 2026-12-10 20:48*
+*commit c7b2702; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000 (UKF 1-200); run time 2737 s for 9200 trials run now, 0 more loaded from checkpoints; 2026-12-10 22:16*
 
