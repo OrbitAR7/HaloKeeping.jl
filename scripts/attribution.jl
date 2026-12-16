@@ -128,10 +128,17 @@ apart from the proportional execution terms).
 for b in budget
     share = b.name == "all together" ? @sprintf("%.1f%% (sum of the rows above)", 100 * sum_parts / trU_all) :
             @sprintf("%.1f%%", 100 * b.trU / trU_all)
-    @printf(io, "| %s | %.4f | %.4f [%.4f, %.4f] | %.3f | %.4f | %.4f [%.4f, %.4f] | %s | %d of %d |\n",
+    lp99 = b.lin_p99 == 0 ? "— (note)" : @sprintf("%.4f", b.lin_p99)
+    @printf(io, "| %s | %.4f | %.4f [%.4f, %.4f] | %.3f | %s | %.4f [%.4f, %.4f] | %s | %d of %d |\n",
             b.name, b.lin_mean, b.mc.mean.value, b.mc.mean.lo, b.mc.mean.hi, b.mc.mean.value / b.lin_mean,
-            b.lin_p99, b.mc.p99.value, b.mc.p99.lo, b.mc.p99.hi, share, b.failed, N)
+            lp99, b.mc.p99.value, b.mc.p99.lo, b.mc.p99.hi, share, b.failed, N)
 end
+println(io, """
+
+Note: with execution error alone, the sampled linear loop starts with no deviation, so it
+commands nothing and executes nothing, and its 99th percentile is zero. The covariance
+recursion counts the fixed execution error at every scheduled burn, and the Monte Carlo
+targeter commands small nonzero burns from round-off, so their means agree.""")
 @printf(io, """
 
 SRP in the linear analysis: as a bias that holds over the run, as Monte Carlo draws it, %.4f m/s per

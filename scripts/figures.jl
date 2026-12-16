@@ -231,8 +231,53 @@ function filter_figure()
     save(joinpath(FIGS, "filter_vs_injected.pdf"), fig)
 end
 
+# -----------------------------------------------------------------------------
+# Attribution: budget by source and Sobol indices
+# -----------------------------------------------------------------------------
+
+function attribution_figure()
+    bud = read_table("attribution_budget.md", "| source | linear mean")
+    filter!(r -> r["source"] != "all together", bud)
+    sob_mean = read_table("attribution_sobol.md", "| error level | S₁"; after = "**mean annual")
+    sob_p99 = read_table("attribution_sobol.md", "| error level | S₁"; after = "**99th-percentile")
+    fig = Figure(size = (1000, 400))
+    n = length(bud)
+    tk = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]
+    ax1 = Axis(fig[1, 1]; xscale = log10, xticks = (tk, string.(tk)),
+               xlabel = "mean annual ΔV with that source alone (m/s per year)",
+               yreversed = true, yticks = (1:n, [r["source"] for r in bud]), ygridvisible = false,
+               xgridvisible = true, xgridstyle = :dot, xgridcolor = (:black, 0.15),
+               title = "Gateway baseline, x-axis crossing: each source alone")
+    for (i, r) in enumerate(bud)
+        m, lo, hi = ci(r["Monte Carlo mean [95% CI]"])
+        rangebars!(ax1, [i], [lo], [hi]; direction = :x, color = BLUE, whiskerwidth = 6)
+        scatter!(ax1, [m], [i]; color = BLUE, marker = :circle, markersize = 11,
+                 label = i == 1 ? "Monte Carlo, 1000 trials" : nothing)
+        scatter!(ax1, [num(r["linear mean"])], [i]; color = :transparent, strokecolor = VERMILION, strokewidth = 1.5,
+                 marker = :diamond, markersize = 15, label = i == 1 ? "linear covariance analysis" : nothing)
+    end
+    axislegend(ax1; position = :rt, framevisible = false, labelsize = 11)
+    k = length(sob_mean)
+    ax2 = Axis(fig[1, 2]; xlabel = "total Sobol index S_T", yreversed = true,
+               yticks = (1:k, [r["error level"] for r in sob_mean]), ygridvisible = false,
+               xgridvisible = true, xgridstyle = :dot, xgridcolor = (:black, 0.15), limits = ((-0.02, 1.02), nothing),
+               title = "Error levels varied over the published ranges")
+    for (rows, dy, colour, marker, label) in ((sob_mean, -0.15, BLUE, :circle, "mean"),
+                                               (sob_p99, 0.15, GREEN, :rect, "99th percentile"))
+        for (i, r) in enumerate(rows)
+            m, lo, hi = ci(r["S_T [95% CI]"])
+            rangebars!(ax2, [i + dy], [lo], [hi]; direction = :x, color = colour, whiskerwidth = 5)
+            scatter!(ax2, [m], [i + dy]; color = colour, marker, markersize = 9, label = i == 1 ? label : nothing)
+        end
+    end
+    axislegend(ax2; position = :rt, framevisible = false, labelsize = 11)
+    save(joinpath(FIGS, "attribution.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "attribution.pdf"), fig)
+end
+
 controller_figure()
 lincov_size_figure()
 along_orbit_figure()
 filter_figure()
+attribution_figure()
 @info "figures written" dir = FIGS files = readdir(FIGS)
