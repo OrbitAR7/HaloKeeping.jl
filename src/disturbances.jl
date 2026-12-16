@@ -277,7 +277,9 @@ davis2017_srp(; sun_angle::Real = 0.0, sys::CR3BPSystem = SYSTEM) =
 
 Small translational impulses left over from momentum-wheel desaturations, at fixed
 orbital phases each revolution. `phases` are fractions of the period in `[0, 1)`,
-measured from apolune (the first patch point of the reference). Each impulse is
+measured from apolune: in [`run_trial`](@ref), from each maneuver at the
+spacecraft's own apolune crossing; on the reference's clock in
+[`desaturation_times`](@ref). Each impulse is
 isotropic Gaussian with per-axis standard deviation `σ` (nondimensional speed).
 """
 struct DesaturationModel

@@ -164,12 +164,26 @@ function _nav_knowledge!(nav::InjectedCovariance, st, x, t, rng)
     return nav.mode === :knowledge ? (x + e, x) : (x, x + e)
 end
 
-# Coast from tc to t_end through the desaturations and measurements in
-# [tc, t_end), in time order. With `to_end`, finish at t_end; otherwise stop at
-# the last event. Returns (x, tc, number of desaturations).
-function _coast(s, nav, st, x, tc, t_end, accel, rng; to_end::Bool)
+# Desaturation epochs of the revolution that began with the maneuver at t_m,
+# within [t1, t2): t_m + p T for each of the model's phases p. The phases are
+# counted from the spacecraft's own maneuver (its apolune crossing), not from the
+# reference's clock, because the spacecraft drifts along the orbit (by hours over
+# a year under x-axis crossing control) and the impulses are tied to orbit events
+# (Davis et al. 2022: "near apolune prior to OM burns", "centered around
+# perilune").
+function _desat_epochs(s, t_m, t1, t2)
+    s.desaturation === nothing && return Float64[]
+    T = s.ref.period
+    return sort!([t_m + p * T for p in s.desaturation.phases if t1 <= t_m + p * T < t2])
+end
+
+# Coast from tc to t_end through the desaturations (of the revolution that began
+# at t_m) and measurements in [tc, t_end), in time order. With `to_end`, finish
+# at t_end; otherwise stop at the last event. Returns (x, tc, number of
+# desaturations).
+function _coast(s, nav, st, x, tc, t_end, accel, rng; to_end::Bool, t_m::Real)
     sys = s.ref.system
-    desat = s.desaturation === nothing ? Float64[] : desaturation_times(s.desaturation, s.ref.period, tc, t_end)
+    desat = _desat_epochs(s, t_m, tc, t_end)
     meas = _nav_times(nav, st, tc, t_end)
     events = sort!(vcat([(td, 1) for td in desat], [(tm, 2) for tm in meas]))
     for (te, kind) in events
@@ -201,9 +215,12 @@ spacecraft drift along the orbit. Each revolution: navigation (an injected error
 or the filter's estimate), command, skip if below the threshold, execution
 error, then propagation under the truth SRP through any desaturation impulses
 and tracking measurements to the next apolune crossing (found within a quarter
-period of one reference period later). Desaturations are applied in contiguous
-windows from one maneuver to the next, so each scheduled impulse, including the
-one just before a burn, is applied once. `setup.phase` is not used here.
+period of one reference period later). Desaturations are timed from each
+maneuver, at `t + pT` for the model's phases `p`, so they stay at the same
+point of the orbit as the spacecraft drifts along it; they are applied in
+contiguous windows from one maneuver to the next, so each scheduled impulse,
+including the one just before a burn, is applied once. `setup.phase` is not
+used here.
 
 Returns `(; seed, dv, total_dv, annual_dv_mps, failed, reason, revs_completed,
 max_distance, desaturations, knowledge_errors, knowledge_covariances,
@@ -256,14 +273,14 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
                      τ -> srp_acceleration(m, τ)
                  end)
         # to mid-revolution; check the distance
-        x, tc, n = _coast(s, nav, st, x, t, t + T / 2, accel, rng; to_end = true)
+        x, tc, n = _coast(s, nav, st, x, t, t + T / 2, accel, rng; to_end = true, t_m = t)
         ndesat += n
         d = orbit_distance(table, x)
         maxd = max(maxd, d)
         d > s.escape_distance && (reason = :escaped; break)
         # second half, then the apolune crossing near one period after t, first
         # applying any desaturation due before that crossing
-        x, tc, n = _coast(s, nav, st, x, tc, t + 0.9T, accel, rng; to_end = false)
+        x, tc, n = _coast(s, nav, st, x, tc, t + 0.9T, accel, rng; to_end = false, t_m = t)
         ndesat += n
         t_from = t + 0.9T
         crossing = nothing
@@ -275,8 +292,7 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
                 nothing
             end
             crossing === nothing && break
-            due = s.desaturation === nothing ? Float64[] :
-                  desaturation_times(s.desaturation, T, t_from, tc + crossing[2])
+            due = _desat_epochs(s, t, t_from, tc + crossing[2])
             isempty(due) && break
             td = due[1]
             x = propagate(x, td - tc; sys, accel, t0 = tc)

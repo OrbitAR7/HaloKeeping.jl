@@ -76,6 +76,19 @@ using LinearAlgebra, StaticArrays, Random, Statistics
         @test r.failed && r.reason === :escaped
     end
 
+    @testset "desaturations are timed from each maneuver" begin
+        # The epochs follow the maneuver, not the reference's clock: a revolution
+        # that began 0.3 of a period late has its impulses 0.3 of a period late.
+        m = davis2022_desaturations()
+        s = MonteCarloSetup(; ref = REF, controller = XAxisCrossing(), navigation = InjectedNavigation(0.0, 0.0, :truth),
+                            desaturation = m, revs = 1)
+        tm = 7.3T
+        @test HaloKeeping._desat_epochs(s, tm, tm, tm + T) ≈ tm .+ m.phases .* T
+        @test HaloKeeping._desat_epochs(s, tm, tm, tm + T / 2) ≈ [tm + 0.48T]
+        @test isempty(HaloKeeping._desat_epochs(MonteCarloSetup(; ref = REF, controller = XAxisCrossing(),
+                      navigation = InjectedNavigation(0.0, 0.0, :truth), revs = 1), tm, tm, tm + T))
+    end
+
     @testset "desaturations, per-trial area and knowledge mode run" begin
         s = davis_setup(desaturation = davis2022_desaturations(), area_per_maneuver = false,
                         navigation = davis2017_navigation(:low; mode = :knowledge))
