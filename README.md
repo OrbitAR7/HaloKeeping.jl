@@ -26,10 +26,11 @@ errors as the length of the error vector: within 7% and 11% of their means.*
 - a Monte Carlo harness checked against published costs;
 - linear covariance analysis checked against Monte Carlo;
 - a navigation filter in the loop (EKF, checked against a UKF) on simulated
-  ground tracking.
+  ground tracking;
+- attribution of annual ΔV to its error sources: a budget by source checked
+  against Monte Carlo, and Sobol indices over the error levels.
 
-Not done yet: the variance-based attribution of annual ΔV, and the study of burn
-and measurement placement.
+Not done yet: the study of burn and measurement placement.
 
 ## Problems
 
@@ -86,8 +87,12 @@ published costs is in `results/summary.md`.
 Linear covariance analysis of the same loop: the dispersion is propagated
 between apolune crossings with the monodromy matrix and each controller's
 linearized gain, and gives the exact mean of the annual ΔV for the
-linear-Gaussian model and a budget by error source. It is checked against the
-nonlinear Monte Carlo as the navigation error grows (`results/summary.md`).
+linear-Gaussian model and a budget by error source. Desaturation impulses enter
+through the state transition matrix from their epoch to the next apolune.
+Errors in solar radiation pressure enter as Monte Carlo draws them: a
+coefficient error held over the whole run, and an area error redrawn each
+revolution. It is checked against the nonlinear Monte Carlo as the navigation
+error grows, and source by source (`results/summary.md`).
 
 Navigation in the loop: an extended Kalman filter (EstimationToolkit.jl's, with
 its UKF as a check) estimates position, velocity and the range bias of the
@@ -99,56 +104,122 @@ maneuvers but not their errors, and the controller sees its estimate. Station
 geometry, the measurement model and the filter equations are in the
 derivations.
 
-Planned: Sobol sensitivity indices.
+Attribution: each error source alone through both the linear analysis and
+1000 Monte Carlo trials. Then Sobol indices of mean and 99th-percentile annual
+ΔV over the error levels, each varied over a range that spans the published
+sets. The model is the linear analysis, and a polynomial chaos fit cross-checks
+the indices. The first-order estimator is that of Saltelli et al. (2010) and
+the total-index estimator is Jansen's (1999), with bootstrap intervals; both
+recover the analytic indices of the Ishigami test function.
 
 ## Findings
 
-Results so far cover the check against published costs, the comparison of
-controllers (question 3), the validity of linear covariance analysis (question
-4) and the filter in the loop (question 5). The attribution and placement
-questions (1 and 2) wait for the sensitivity analysis. All numbers are from
+Results so far cover attribution (question 1), the check against published
+costs, the comparison of controllers (question 3), the validity of linear
+covariance analysis (question 4) and the filter in the loop (question 5).
+Placement (question 2) is not done yet. All numbers are from
 `results/summary.md`: 1000 trials per case, 95% bootstrap intervals, annual ΔV
 in m/s per year. Navigation errors are those of Davis et al. (2017) read per
 axis unless stated.
+
+- **On the Gateway baseline the desaturation impulses set the cost, not
+  navigation error.**
+  - Setup: x-axis crossing control with the errors of Davis et al.'s (2022)
+    Gateway baseline: navigation 1.5 km and 0.8 cm/s, their execution errors,
+    four desaturations per revolution, and the SRP errors of a Gateway-like
+    spacecraft. Each source was run alone and all together, with no minimum
+    maneuver. Linear analysis and 1000-trial Monte Carlo agree within 1% for
+    every source except SRP (all together: 0.832 linear against 0.836 [0.831,
+    0.842]).
+  - Mean annual ΔV of each source alone:
+    - desaturations, 0.75 m/s per year;
+    - navigation velocity error, 0.25;
+    - navigation position error, 0.23;
+    - execution error, 0.045;
+    - SRP errors, 0.03.
+    All together the total is 0.84.
+  - In Σ E|u|², which adds across sources, desaturations are 83%, navigation
+    velocity error 9%, navigation position error 8%, and execution error 0.3%.
+  - The error levels were varied together, each over a range spanning the
+    published sets (log-uniform; ranges in `results/summary.md`).
+    - The size of the desaturation impulse explains 95% of the variance of the
+      mean annual ΔV: total Sobol index 0.96 [0.93, 0.98]. Navigation velocity
+      error explains 6%.
+    - Navigation position error, the four execution parameters and the SRP
+      coefficient error each explain under 1%.
+    - The first-order indices sum to 1.01 [0.93, 1.10], so interactions are
+      negligible.
+    - A polynomial chaos fit gives the same indices to within 0.02.
+    - The 99th percentile shows the same pattern.
+  - The expectation that navigation velocity error is the largest contributor,
+    ahead of execution error, holds without desaturations. At Davis et al.'s
+    (2017) low level, with none, it is 81% of Σ E|u|². With the Gateway
+    desaturations it fails: they are larger. Navigation velocity error is still
+    well ahead of execution error.
+  - Davis et al.'s (2017) linear analysis models SRP mismodelling as white
+    process noise. That gives 25 times less ΔV than the same errors as Monte
+    Carlo draws them, where the coefficient error is held over the run and
+    pushes the same way every revolution. Carried as a bias, the linear
+    analysis comes within 19% of Monte Carlo. The rest is the cost of the
+    nominal SRP, 0.008 m/s per year, which the CR3BP reference orbit does not
+    include.
+  - Limits. The indices depend on the ranges, which are an assumption. At the
+    corner of the ranges where every error is largest, the linear model is 5%
+    low in mean. It is 26% low at the 99th percentile: 3.15 against 3.96 [3.67,
+    4.41] m/s per year. So the 99th-percentile indices rest on the linear model
+    where it is least accurate.
+  - Source: `scripts/attribution.jl`, rows "Budget of annual ΔV by error source
+    on the Gateway baseline", "Sobol indices of annual ΔV over the error
+    levels" and "The linear analysis at the largest error levels"; the figure
+    below.
+
+![Attribution of annual ΔV on the Gateway baseline](results/figures/attribution.png)
+
+*Left: mean annual ΔV of x-axis crossing control on the Gateway baseline with
+each error source alone, from 1000 Monte Carlo trials (filled, with 95%
+intervals) and from the linear covariance analysis (open). Right: total Sobol
+indices of mean (circles) and 99th-percentile (squares) annual ΔV, with the
+error levels varied over ranges spanning the published sets.*
 
 - **With a filter in the loop, the cost is set by the desaturation after the
   data cutoff, not by how much the spacecraft is tracked.**
   - Setup: the Gateway baseline of Davis et al. (2022) (four desaturations per
     revolution, their execution errors) with x-axis crossing control, and the
     EKF on the tracking above. Over 200 trials the filter's errors match its
-    covariance: mean NEES 5.95 against 6 (95% interval 5.93 to 6.07).
-  - At the maneuver the filter's velocity error is 3.35 mm/s per axis (RMS) with
-    three passes per revolution, 3.25 with continuous tracking and 3.27 with no
+    covariance: mean NEES 5.98 against 6 (95% interval 5.93 to 6.07).
+  - At the maneuver the filter's velocity error is 3.45 mm/s per axis (RMS) with
+    three passes per revolution, 3.34 with continuous tracking and 3.37 with no
     tracking within 24 h of perilune. That is the size of the desaturation
     impulse three hours before the burn (3.33 mm/s per axis), which falls after
     the data cutoff. Tracking changes only the position error (0.13 km per axis
-    with three passes, 0.06 continuous).
-  - Annual ΔV does not follow the tracking. Continuous over three passes: 0.997
-    [0.987, 1.008] in mean, 0.96 [0.92, 1.00] at the 99th percentile. No
-    tracking near perilune over continuous: 1.005 [0.995, 1.015].
+    with three passes, 0.05 continuous).
+  - Annual ΔV does not follow the tracking. Continuous over three passes: 0.999
+    [0.989, 1.008] in mean, 1.00 [0.97, 1.05] at the 99th percentile. No
+    tracking near perilune over continuous: 1.007 [0.998, 1.017].
   - Moving that desaturation to before the last pass (0.78 of the period)
-    lowers the velocity error to 2.14 mm/s per axis and annual ΔV by 7%: ratio
-    0.928 [0.919, 0.936] in mean, 0.92 [0.88, 0.96] at the 99th percentile.
+    lowers the velocity error to 2.15 mm/s per axis and annual ΔV by 5%: ratio
+    0.948 [0.939, 0.956] in mean, 0.95 [0.92, 0.98] at the 99th percentile.
     Why the desaturation is placed just before the burn in operations is not
     modelled here.
   - Injected error predicts the filter's cost within 4%. With the filter's own
     average covariance at the maneuvers, drawn independently at each one, the
-    cost is 4% higher than with the filter (filter over injected: 0.963 [0.953,
-    0.972] with three passes, 0.954 [0.945, 0.964] continuous). The 99th
-    percentiles agree within their intervals with three passes. Davis et al.'s
-    injected Gateway error (1.5 km and 0.8 cm/s, 3σ per axis, displacing the
-    spacecraft) gives 0.784 m/s per year, against 0.755 with the filter.
+    cost is 4% higher than with the filter (filter over injected: 0.960 [0.951,
+    0.969] with three passes, 0.957 [0.947, 0.966] continuous). The 99th
+    percentiles are 3–5% higher too (0.97 [0.92, 1.00] and 0.95 [0.93, 0.99]).
+    Davis et al.'s injected Gateway error (1.5 km and 0.8 cm/s, 3σ per axis,
+    displacing the spacecraft) gives 0.829 m/s per year, against 0.804 with the
+    filter.
   - The shape of the error does not matter: an isotropic error of the same size
-    costs the same as the filter's full covariance (1.001 [0.993, 1.010]). The
+    costs the same as the filter's full covariance (1.004 [0.996, 1.012]). The
     filter's errors are nearly uncorrelated from one maneuver to the next
-    (largest lag-one correlation 0.14), so that does not explain the 4%. A
+    (largest lag-one correlation 0.15), so that does not explain the 4%. A
     possible reason, not tested here: the filter's error is mostly a real
     impulse the controller has not yet seen, while an injected error is a
     fictitious one added to a deviation the controller sees in full.
-  - The UKF agrees with the EKF: 0.997 [0.989, 1.004] in mean, with the same
+  - The UKF agrees with the EKF: 0.996 [0.989, 1.003] in mean, with the same
     errors and consistency (200 trials). With continuous tracking, and with the
-    desaturation moved, the filter is slightly conservative (mean NEES 5.84 and
-    5.73, below the interval), though its RMS errors equal its σ within 1%.
+    desaturation moved, the filter is slightly conservative (mean NEES 5.91 and
+    5.75, below the interval), though its RMS errors equal its σ within 1%.
   - Source: `scripts/filter_in_the_loop.jl`, rows "Navigation filter in the
     loop: accuracy and consistency" and "Annual ΔV with a filter in the loop and
     with injected error", and the figure below.
@@ -161,20 +232,20 @@ with a UKF, and with injected navigation error: the filter's own average
 covariance, an isotropic error of the same size, and Davis et al.'s (2022)
 Gateway error. 1000 trials per case (the UKF 200).*
 
-- **x-axis crossing costs 11–19% more than a tuned linear-quadratic controller
+- **x-axis crossing costs 12–19% more than a tuned linear-quadratic controller
   given the same information, with burns at apolune.** The LQ weights were tuned
   for least mean annual ΔV on separate seeds, and both controllers ignore drift
   along the orbit.
   - Ratio of means (x-axis over LQ): 1.12 [1.11, 1.13] at low navigation error,
-    1.19 [1.18, 1.20] at medium, 1.14 [1.13, 1.15] for the Gateway baseline of
+    1.19 [1.18, 1.20] at medium, 1.13 [1.12, 1.14] for the Gateway baseline of
     Davis et al. (2022).
   - The 99th percentile gap is larger than the mean gap only at medium error:
     1.37 [1.28, 1.46]. At low error there is no detectable gap in the tail
-    (1.05 [1.00, 1.08]), and for the Gateway baseline it is 1.06 [1.03, 1.10].
+    (1.05 [1.00, 1.08]), and for the Gateway baseline it is 1.06 [1.03, 1.09].
     The expectation that the heuristic's tail would always be relatively worse
     holds only at the larger error.
   - The gap is not an artefact of the 0.15 cm/s minimum maneuver. Without it the
-    ratios are 1.11, 1.19 and 1.12, and the linear analysis, which has no
+    ratios are 1.11, 1.19 and 1.13, and the linear analysis, which has no
     minimum maneuver, predicts 1.12, 1.13 and 1.13. At the medium level,
     nonlinearity adds about six points to the linear prediction.
   - Cancelling only the unstable Floquet mode costs the same as x-axis crossing
@@ -196,11 +267,18 @@ Gateway error. 1000 trials per case (the UKF 200).*
   - The phase-holding LQ costs within 0.4% of the phase-free one at low error
     and 7% more at medium error.
   - With the four desaturation impulses per revolution of the Gateway baseline,
-    it costs 1.73 times as much (1.19 against 0.69 m/s per year), with a 99th
-    percentile of 2.50 m/s against 0.93.
-  - An earlier version of the Monte Carlo harness applied only three of these
-    four impulses: the one just before each burn was skipped. The Gateway rows
-    were regenerated with all four; their means rose by under 2%.
+    it costs 1.68 times as much (1.23 against 0.73 m/s per year), with a 99th
+    percentile of 2.74 m/s against 0.97.
+  - Two earlier versions of the Monte Carlo harness got the desaturations wrong,
+    and the Gateway rows were regenerated each time.
+    - The first applied only three of the four impulses, skipping the one just
+      before each burn. Fixing it raised the means by under 2%.
+    - The second timed the impulses on the reference's clock. The spacecraft
+      drifts along the orbit by up to 7 hours over the year, so the "perilune"
+      impulses drifted away from perilune, where they cost most. They are now
+      timed from each maneuver. Fixing it raised the means by about 6%.
+      The attribution study's Monte Carlo check of the linear analysis caught
+      this one.
   - Source: `scripts/controller_comparison.jl`, row "Annual ΔV by controller and
     error set", and the figure at the top.
 - **Linear covariance analysis holds for the mean, and fails first in the tail
@@ -295,7 +373,7 @@ perilune. The dip at perilune is narrower than that spacing.*
 
 ## Verification
 
-- 355 tests in the fast tier (369 with the full tier), run in CI on every push on Julia LTS (1.10)
+- 435 tests in the fast tier (449 with the full tier), run in CI on every push on Julia LTS (1.10)
   and current stable, plus a docs build. A full tier, weekly and on demand, adds
   a reduced literature comparison and a 200-trial check of the linear analysis
   against Monte Carlo. Line coverage of `src/` is above 99%.
@@ -331,9 +409,16 @@ perilune. The dip at perilune is narrower than that spacing.*
   - every scheduled desaturation is applied once (a test counts them).
 - Linear covariance analysis:
   - against sampling on a linear test loop;
+  - its desaturation terms against central differences of the nonlinear flow,
+    and its SRP-error response against Simpson's rule;
+  - source by source against 1000-trial Monte Carlo on the Gateway baseline;
   - against nonlinear Monte Carlo on the orbit (above);
   - the expected length of a Gaussian impulse against its closed form;
   - the second-order moments against sampling.
+- Sensitivity estimators: the Sobol estimators recover all six analytic indices
+  of the Ishigami function within their 99% intervals, and the first-order
+  indices sum to at most one within error; the polynomial chaos expansion
+  reproduces a polynomial's indices exactly and Ishigami's to 0.01.
 - Monte Carlo runs are reproducible to the bit: rerunning the published
   comparison from a clean checkout reproduced all 10 000 trials exactly.
 
@@ -360,15 +445,23 @@ perilune. The dip at perilune is narrower than that spacing.*
 - **Controllers.**
   - SRP was left out of the controller comparison, because only x-axis crossing
     carries a force model. With it, x-axis crossing cost changed by under 1%.
-  - Two of the tuned LQ weight pairs lie on the edge of the tuning grid. There
-    the velocity weight has no effect any more: the linear analysis, searched
-    out to 10⁹, finds the same limit.
+  - One tuned LQ weight pair (phase-free, medium error) lies on the edge of the
+    tuning grid. There the velocity weight has no effect any more: the linear
+    analysis, searched out to 10⁹, finds the same limit.
   - Monte Carlo maneuvers are at apolune only. Placement is studied only in the
     linear analysis so far.
 - **Linear analysis.** It omits the minimum maneuver, the fallback horizons
-  (which supply about half the burns at medium navigation error), desaturations
-  and SRP (except as process noise). The phase-holding LQ has no linear form in
+  (which supply about half the burns at medium navigation error) and the
+  deterministic cost of nominal SRP. The phase-holding LQ has no linear form in
   its crossing-plane coordinates.
+- **Attribution.**
+  - The Sobol indices depend on the ranges of the error levels, which are an
+    assumption.
+  - The model behind them is the linear analysis. At the largest levels it is
+    26% low in the 99th percentile.
+  - Placement and cadence are design choices, not uncertain levels, and are
+    left to the placement study.
+  - Only x-axis crossing control on the Gateway baseline is attributed.
 - **Reference orbit.**
   - The perilune radius is 3249.3 km, against "approximately 3233 km" in Davis
     et al. (AAS 17-269), which states no mass ratio or units. The 16 km
@@ -376,9 +469,8 @@ perilune. The dip at perilune is narrower than that spacing.*
   - The 9:2 member of the CR3BP family depends on the characteristic time
     unit: with the units of JPL's periodic-orbit catalogue it has a perilune
     radius of 2936 km instead.
-- **Not yet done:** the variance-based (Sobol) attribution, and burn and
-  measurement placement (with the filter, where its knowledge varies around the
-  orbit).
+- **Not yet done:** burn and measurement placement (with the filter, where its
+  knowledge varies around the orbit).
 
 ## Reproduce
 
@@ -389,6 +481,6 @@ julia --project=scripts -t auto scripts/reproduce_all.jl
 ```
 
 The last command regenerates every table in `results/summary.md` and every
-figure in `results/figures/`, in about two and a half hours on 12 threads. Each script
+figure in `results/figures/`, in about three hours on 12 threads. Each script
 checkpoints its Monte Carlo runs and can be run on its own. No external data is
 used (see `data/MANIFEST.md`).
