@@ -11,10 +11,10 @@ bootstrap intervals.
 |---|---|---|---|
 | Davis 2017 low (1 km, 1 cm/s) | 1.119 [1.108, 1.132] | 1.114 [1.106, 1.121] | 1.116 |
 | Davis 2017 medium (10 km, 10 cm/s) | 1.193 [1.180, 1.204] | 1.190 [1.180, 1.199] | 1.126 |
-| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | 1.141 [1.131, 1.152] | 1.124 [1.118, 1.131] | 1.127 |
+| Davis 2022 Gateway baseline (1.5 km, 0.8 cm/s, desaturations) | 1.132 [1.122, 1.143] | 1.127 [1.121, 1.133] | 1.127 |
 
 The linear analysis omits desaturation impulses, so its ratio for the Gateway
 baseline covers navigation and execution errors only.
 
-*commit c7b2702; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 773 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-10 22:47*
+*commit a42bd63; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 767 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-16 17:46*
 
