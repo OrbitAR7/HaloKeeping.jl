@@ -148,6 +148,107 @@ using LinearAlgebra, StaticArrays, Random, Statistics
         navigation = InjectedNavigation(from_km(0.1 / 3), from_mm_per_s(1 / 3), :truth),
         execution = GatesModel(from_mm_per_s(0.01), 0.0, from_mm_per_s(0.01), 0.0), revs = 10)
 
+    @testset "desaturations in the linear analysis" begin
+        # Each desaturation enters through Φ(T, pT) B. Check those columns against
+        # central differences of the nonlinear flow: an impulse of h = 1 mm/s
+        # along each axis at each phase, propagated to one period. The second
+        # difference cancels, so the error is O(h²) relative (measured below
+        # 1e-6; bound 1e-5).
+        m = davis2022_desaturations()
+        h = from_mm_per_s(1.0)
+        G = zeros(6, 3, length(m.phases))
+        for (k, p) in enumerate(m.phases), j in 1:3
+            e = SVector{3}(ntuple(i -> i == j ? h : 0.0, 3))
+            x = state_at(REF, p * T)
+            plus = propagate(x + B_VEL * e, (1 - p) * T; t0 = p * T)
+            minus = propagate(x - B_VEL * e, (1 - p) * T; t0 = p * T)
+            G[:, j, k] = (plus - minus) / (2h)
+            Φ = stm_between(REF, p * T, T)
+            @test norm(G[:, j, k] - (Φ*B_VEL)[:, j]) < 1e-5 * norm((Φ*B_VEL)[:, j])
+        end
+        Qd = desaturation_cov(m, REF)
+        @test Qd ≈ m.σ^2 * sum(G[:, :, k] * G[:, :, k]' for k in eachindex(m.phases)) rtol = 1e-5
+        @test issymmetric(Qd)
+        @test desaturation_cov(DesaturationModel([0.5], 0.0), REF) == zeros(6, 6)
+
+        # In the loop: desaturations add cost, and the sampled loop has the
+        # covariance recursion's mean (4 standard errors).
+        s = MonteCarloSetup(; ref = REF, controller = XAxisCrossing(),
+            navigation = InjectedNavigation(from_km(0.1), from_mm_per_s(1.0), :truth),
+            execution = davis2022_execution_errors(), revs = 10)
+        base = lincov(s).mean_annual_dv_mps
+        with = lincov(s; desaturation = m).mean_annual_dv_mps
+        @test with > base
+        smp = lincov_samples(s, 4000; desaturation = m, rng = Xoshiro(2))
+        @test abs(mean(smp) - with) < 4 * std(smp) / sqrt(4000)
+        # The setup's own desaturations are not used unless passed.
+        s2 = MonteCarloSetup(; ref = REF, controller = XAxisCrossing(), navigation = s.navigation,
+            execution = s.execution, desaturation = m, revs = 10)
+        @test lincov(s2).mean_annual_dv_mps == base
+    end
+
+    @testset "SRP error as a bias in the linear analysis" begin
+        # bₖ against Simpson's rule on ∫ Φ(T, τ) B a(t₀ + τ) dτ, for the first
+        # revolution and one a third of a synodic month later (the Sun has turned
+        # by about 120°). 4000 intervals; measured agreement about 1e-7, bound 1e-5.
+        srp = davis2017_srp()
+        b = srp_error_response(srp.model, REF, 6)
+        @test length(b) == 6
+        for k in (1, 6)
+            t0 = (k - 1) * T
+            n = 4000
+            h = T / n
+            g(τ) = stm_between(REF, τ, T) * B_VEL * srp_acceleration(srp.model, t0 + τ)
+            acc = g(0.0) + g(T)
+            for j in 1:n-1
+                acc += (isodd(j) ? 4 : 2) * g(j * h)
+            end
+            @test norm(b[k] - acc * h / 3) < 1e-5 * norm(b[k])
+        end
+        @test norm(b[1] - b[6]) > 0.1 * norm(b[1])     # the response turns with the Sun
+
+        # The recursion with the bias (constant and per-revolution parts) has the
+        # mean of the sampled loop (4 standard errors), with each part alone too.
+        s = MonteCarloSetup(; ref = REF, controller = XAxisCrossing(), navigation = InjectedNavigation(0.0, 0.0, :truth),
+                            revs = 12)
+        z = zeros(6, 6)
+        for e in ((; srp.model, σ_cr = 0.3, σ_area = 0.0), (; srp.model, σ_cr = 0.0, σ_area = 0.3), srp)
+            lc = lincov(s; srp_error = e, insertion = z)
+            ls = lincov_samples(s, 4000; srp_error = e, insertion = z, rng = Xoshiro(5))
+            @test lc.mean_annual_dv_mps > 0
+            @test abs(mean(ls) - lc.mean_annual_dv_mps) < 4 * std(ls) / sqrt(4000)
+        end
+        # A constant error costs more than the same error redrawn each revolution,
+        # because it pushes the same way every time.
+        c = lincov(s; srp_error = (; srp.model, σ_cr = 0.1, σ_area = 0.0), insertion = z).mean_annual_dv_mps
+        w = lincov(s; srp_error = (; srp.model, σ_cr = 0.0, σ_area = 0.1), insertion = z).mean_annual_dv_mps
+        @test c > w
+        @test_throws ArgumentError lincov_recursion(monodromy(REF), section_projection(REF), linear_gain(XAxisCrossing(), REF);
+            nav = z, insertion = z, revs = 3, bias = (; b = b[1:2], σ_constant = 0.1, σ_per_rev = 0.0))
+    end
+
+    @testset "sampled linear loop" begin
+        # Without execution error the loop is linear in the errors, and the draws
+        # do not depend on the covariances: scaling every covariance by c² scales
+        # each run's total by c exactly (common random numbers).
+        M = monodromy(REF)
+        Π = section_projection(REF)
+        K = linear_gain(XAxisCrossing(), REF)
+        R = Diagonal([1e-6, 2e-6, 1e-6, 1e-4, 3e-4, 1e-4]) .^ 2
+        P0 = Matrix(R)
+        Qn = 1e-14 * Matrix(I, 6, 6)
+        a = linear_loop_samples(M, Π, K, 50; nav = R, insertion = P0, Q = Qn, revs = 5, rng = Xoshiro(9))
+        b = linear_loop_samples(M, Π, K, 50; nav = 9R, insertion = 9P0, Q = 9Qn, revs = 5, rng = Xoshiro(9))
+        @test b ≈ 3a rtol = 1e-10
+        # A full (non-diagonal) covariance is factored, and knowledge mode runs.
+        Rf = Matrix(R)
+        Rf[1, 2] = Rf[2, 1] = 0.5 * sqrt(R[1, 1] * R[2, 2])
+        k = linear_loop_samples(M, Π, K, 2000; nav = Rf, insertion = P0, mode = :knowledge, revs = 5, rng = Xoshiro(1))
+        lr = lincov_recursion(M, Π, K; nav = Rf, insertion = P0, mode = :knowledge, revs = 5)
+        @test abs(mean(k) - sum(lr.expected_dv)) < 4 * std(k) / sqrt(2000)
+        @test_throws ArgumentError linear_loop_samples(M, Π, K, 2; nav = R, insertion = P0, mode = :other, revs = 1)
+    end
+
     @testset "NRHO: linear analysis against nonlinear Monte Carlo (fast check)" begin
         lc = lincov(small)
         mc = [r.annual_dv_mps for r in run_monte_carlo(small, collect(1:24); table = TABLE)]

@@ -312,6 +312,19 @@ burn, was never applied: 3 impulses per revolution instead of 4. This affected
 the Gateway rows of the controller comparison, which were regenerated (the
 linear analysis has no desaturations). A test now counts the impulses.
 
+The desaturation phases are counted from each maneuver, the spacecraft's own
+apolune crossing: the impulses of the revolution that began at ``t_m`` fall at
+``t_m + pT``. A second version counted them on the reference's clock. Under
+x-axis crossing control the spacecraft drifts along the orbit, by 3.2 hours RMS
+over 50 revolutions in a desaturation-only run (up to 7 hours), so the
+"perilune" impulses drifted off perilune, where an impulse costs about twice as
+much as 0.02 of a period away. That made desaturations about 9% cheaper than
+the linear analysis predicts, which the attribution study's Monte Carlo check
+found. Davis et al. tie the impulses to orbit events ("near apolune prior to OM
+burns", "centered around perilune"), and the tracking passes of the filter were
+already timed from each maneuver. Every result with desaturations was
+regenerated.
+
 Maneuvers follow the spacecraft's own apolune crossings, not the reference's
 clock. Controllers that do not hold phase let the spacecraft drift along the
 orbit, by half a revolution within a year at medium navigation error. On the
@@ -513,9 +526,92 @@ add across error sources, but ``\mathbb{E}|\mathbf{u}|^2 = \operatorname{tr}U`` 
 because covariances from independent sources add. The budget by source reports
 both.
 
+**Desaturations.** An impulse ``\mathbf{d} \sim N(0, \sigma^2 I)`` at phase ``p``
+after the maneuver adds ``\Phi(T, pT) B \mathbf{d}`` to the deviation at the next
+apolune, so one revolution of them adds
+
+```math
+Q_d = \sigma^2 \sum_k \Phi(T, p_kT) B B^\mathsf{T} \Phi(T, p_kT)^\mathsf{T}
+```
+
+to ``Q``. The columns ``\Phi(T, pT)B`` agree with central differences of the
+nonlinear flow to below 1e-6 for 1 mm/s impulses.
+
+**Errors in solar radiation pressure as a bias.** In Monte Carlo the truth SRP
+acceleration is the nominal one times ``(1 + \sigma_{cr} z_1)(1 + \sigma_{area}
+z_{2,k})``, with ``z_1`` drawn once per run and ``z_{2,k}`` each revolution, and the
+targeter models the nominal acceleration. To first order the error over
+revolution ``k`` adds ``\mathbf{b}_k(\varepsilon + \eta_k)`` to the deviation at the
+next apolune, with ``\varepsilon \sim N(0, \sigma_{cr}^2)`` held over the run,
+``\eta_k \sim N(0, \sigma_{area}^2)``, and
+
+```math
+\mathbf{b}_k = \int_0^T \Phi(T, \tau)\,B\,\mathbf{a}_{srp}((k-1)T + \tau)\,d\tau ,
+```
+
+which changes with ``k`` as the Sun turns (computed as the central difference of
+the flow with ``\pm\mathbf{a}_{srp}``, and checked against Simpson's rule to
+1e-7). The constant ``\varepsilon`` correlates the revolutions, so its
+cross-covariance ``\mathbf{c} = \operatorname{Cov}(\delta\mathbf{x}, \varepsilon)`` is
+carried with ``P``: ``\mathbf{c}^+ = (I - BK)\mathbf{c}`` at the maneuver, then
+
+```math
+P \leftarrow \Pi\big(MP^+M^\mathsf{T} + M\mathbf{c}^+\mathbf{b}_k^\mathsf{T} + \mathbf{b}_k\mathbf{c}^{+\mathsf{T}}M^\mathsf{T}
+  + (\sigma_{cr}^2 + \sigma_{area}^2)\mathbf{b}_k\mathbf{b}_k^\mathsf{T} + Q\big)\Pi^\mathsf{T}, \qquad
+\mathbf{c} \leftarrow \Pi(M\mathbf{c}^+ + \sigma_{cr}^2\mathbf{b}_k).
+```
+
+The product ``\sigma_{cr}\sigma_{area}z_1z_{2,k}`` is second order and left out, and
+so is the deterministic cost of the nominal SRP, which the reference orbit (a
+CR3BP orbit) does not include. Davis et al.'s white process-noise equivalent
+(above) gives 25 times less ΔV than this bias for their own error levels: a
+coefficient error pushes the same way every revolution, and white noise does
+not.
+
 **What the linear model leaves out:** the minimum-maneuver threshold, the
-fallback horizons and the orbit check, SRP (except as process noise), and
-everything that grows with the size of the dispersion.
+fallback horizons and the orbit check, the nominal SRP, and everything that
+grows with the size of the dispersion.
+
+## Sensitivity analysis
+
+**Sobol indices.** For a model ``f`` of independent inputs ``x_1, \dots, x_d``,
+uniform on ``[0, 1]`` after a change of variable, the first-order index
+``S_i = \operatorname{Var}(\mathbb{E}[f \mid x_i])/\operatorname{Var} f`` is the share of the
+variance explained by ``x_i`` alone, and the total index ``S_{T,i} = \mathbb{E}[\operatorname{Var}(f
+\mid x_{\sim i})]/\operatorname{Var} f`` includes every interaction of ``x_i``. ``S_{T,i} -
+S_i`` measures those interactions, and ``\sum_i S_i \le 1``. With independent
+``N \times d`` samples ``A`` and ``B``, and ``A_B^{(i)}`` equal to ``A`` with column ``i`` from
+``B`` (first order: Saltelli et al., CPC 181, 2010; total: Jansen, CPC 117,
+1999):
+
+```math
+S_i \approx \frac{1}{NV}\sum_j f(B)_j\big(f(A_B^{(i)})_j - f(A)_j\big), \qquad
+S_{T,i} \approx \frac{1}{2NV}\sum_j \big(f(A)_j - f(A_B^{(i)})_j\big)^2 ,
+```
+
+with ``V`` the variance of the ``2N`` values ``f(A), f(B)``. Intervals are percentile
+bootstraps over the ``N`` rows. The samples are pseudo-random rather than a
+low-discrepancy sequence, so that the bootstrap is valid. On the test
+function of Ishigami and Homma (1990), with ``a = 7`` and ``b = 0.1``, and ``N = 20\,000``, all six analytic indices lie
+inside the 99% intervals (test).
+
+**Polynomial chaos cross-check.** A least-squares fit of ``f`` in products of
+Legendre polynomials orthonormal on ``[0, 1]``, of total degree ``p``, gives the
+indices from its coefficients: the variance is ``\sum_{\alpha \ne 0} c_\alpha^2``,
+``S_i`` sums the terms in ``x_i`` alone and ``S_{T,i}`` all terms containing ``x_i``
+(Sudret, RESS 93, 2008). The leave-one-out error, from the hat matrix, says
+whether the expansion represents the model. On Ishigami a degree-12 fit to 3000
+points gives the indices to 0.01.
+
+**What is varied.** The error levels only, each log-uniform over a range that
+spans the published sets; burn placement and cadence are design choices and are
+studied as cost maps instead. The indices answer "which error level, within
+these ranges, the cost depends on", and they change with the ranges, which are
+an assumption. The model is the linear covariance analysis: the mean exactly,
+and the 99th percentile from runs of the linearized loop with the same random
+numbers at every point, so that it is a smooth function of the levels. A
+Monte Carlo run at the corner of the ranges where every error is largest
+checks that the linear model holds over the whole box.
 
 ## Second-order moments of a propagated dispersion
 

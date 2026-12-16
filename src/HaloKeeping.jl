@@ -28,7 +28,7 @@ module HaloKeeping
 
 using LinearAlgebra
 using Random: AbstractRNG, Xoshiro, rand, randn
-using Statistics: quantile, std
+using Statistics: mean, quantile, std, var
 using StaticArrays
 using OrdinaryDiffEqVerner
 using OrbitalMechanics: CR3BPSystem, EARTH_MOON, cr3bp_eom, cr3bp_jacobian
@@ -60,7 +60,9 @@ export Navigation, InjectedNavigation, InjectedCovariance, davis2017_navigation,
 export EARTH_ROTATION_RATE, EARTH_RADIUS_KM, DSN_COMPLEXES, GroundTracking, newman_davis_tracking
 export station_state, elevation, range_and_rate, FilterNavigation
 export section_projection, linear_gain, expected_norm, lincov_recursion, lincov, lincov_samples
+export desaturation_cov, srp_error_response, linear_loop_samples
 export second_order_moments, reference_tensors
+export saltelli_design, sobol_indices, pce_sobol, ishigami, ishigami_indices
 
 include("units.jl")
 include("dynamics.jl")
@@ -70,5 +72,6 @@ include("control.jl")
 include("montecarlo.jl")
 include("navigation.jl")
 include("lincov.jl")
+include("sensitivity.jl")
 
 end # module

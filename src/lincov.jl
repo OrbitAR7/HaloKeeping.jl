@@ -144,12 +144,22 @@ dispersion covariance before (`P`) and just after (`P_after`, before the coast)
 each maneuver, the command covariances `U`, and `E|u|` for each
 (`expected_dv`, nondimensional).
 
+`bias`, if given, is a `NamedTuple` `(; b, σ_constant, σ_per_rev)` for an
+input that adds `bₖ (ε + ηₖ)` to the dispersion over revolution `k`, before the
+projection: `ε ~ N(0, σ_constant²)` is drawn once and held, `ηₖ ~ N(0,
+σ_per_rev²)` afresh each revolution, and `b` holds one 6-vector per revolution.
+The constant part correlates the revolutions, so its cross-covariance `C` with
+the dispersion is carried along: `C⁺ = (I − BK) C`, then `P ← Π(M P⁺ Mᵀ + M C⁺ bₖᵀ
++ bₖ C⁺ᵀ Mᵀ + (σ_constant² + σ_per_rev²) bₖ bₖᵀ + Q)Πᵀ` and `C ← Π(M C⁺ + σ_constant²
+bₖ)`. It models an error in the SRP coefficient (constant over a run) and area
+(redrawn each revolution), with `bₖ` from [`srp_error_response`](@ref).
+
 The arguments are plain matrices, so the recursion also serves for test loops
 that are not orbits.
 """
 function lincov_recursion(M::AbstractMatrix, Π::AbstractMatrix, K::AbstractMatrix; nav::AbstractMatrix,
                           mode::Symbol = :truth, insertion::AbstractMatrix, Q::AbstractMatrix = zeros(6, 6),
-                          execution = nothing, revs::Integer)
+                          execution = nothing, revs::Integer, bias = nothing)
     mode in (:truth, :knowledge) || throw(ArgumentError("mode must be :truth or :knowledge"))
     S(A) = SMatrix{6,6,Float64,36}(A)
     M, Π, R, Q = S(M), S(Π), S(nav), S(Q)
@@ -160,7 +170,10 @@ function lincov_recursion(M::AbstractMatrix, Π::AbstractMatrix, K::AbstractMatr
     Pps = SMatrix{6,6,Float64,36}[]
     Us = SMatrix{3,3,Float64,9}[]
     edv = Float64[]
-    for _ in 1:revs
+    bias === nothing || length(bias.b) >= revs ||
+        throw(ArgumentError("bias.b needs one response per revolution"))
+    C = zero(SVector{6,Float64})          # Cov(δx, ε) for the constant part of the bias
+    for k in 1:revs
         push!(Ps, P)
         U = mode === :truth ? K * P * K' : K * (P + R) * K'
         U = (U + U') / 2
@@ -170,7 +183,15 @@ function lincov_recursion(M::AbstractMatrix, Π::AbstractMatrix, K::AbstractMatr
         noise = mode === :truth ? R : B_VEL * K * R * K' * B_VEL'
         Pp = A * P * A' + noise + B_VEL * W * B_VEL'
         push!(Pps, (Pp + Pp') / 2)
-        P = Π * (M * Pp * M' + Q) * Π'
+        if bias === nothing
+            P = Π * (M * Pp * M' + Q) * Π'
+        else
+            b = SVector{6,Float64}(bias.b[k])
+            Cp = A * C                     # navigation and execution errors are independent of ε
+            MC = M * Cp
+            P = Π * (M * Pp * M' + MC * b' + b * MC' + (bias.σ_constant^2 + bias.σ_per_rev^2) * (b * b') + Q) * Π'
+            C = Π * (MC + bias.σ_constant^2 * b)
+        end
         P = (P + P') / 2
     end
     return (; P = Ps, P_after = Pps, U = Us, expected_dv = edv)
@@ -179,22 +200,82 @@ end
 _diag6(σ_r, σ_v) = SMatrix{6,6,Float64,36}(Diagonal(SVector(σ_r^2, σ_r^2, σ_r^2, σ_v^2, σ_v^2, σ_v^2)))
 
 """
-    lincov(setup; process_noise = nothing, nav = nothing, insertion = nothing) -> NamedTuple
+    desaturation_cov(model, ref) -> SMatrix{6,6}
+
+Covariance that one revolution of desaturation impulses adds to the dispersion
+at the next apolune crossing: `Σₖ Φ(T, pₖT) B σ² I Bᵀ Φ(T, pₖT)ᵀ`, with `pₖ` the
+model's phases after apolune, `σ` its per-axis 1σ and `B = [0; I₃]`. The
+impulses are independent and Gaussian, so this is exact for the linearized
+loop. Nondimensional.
+"""
+function desaturation_cov(m::DesaturationModel, ref::ReferenceOrbit)
+    T = ref.period
+    Q = zero(SMatrix{6,6,Float64,36})
+    for p in m.phases
+        Φ = stm_between(ref, p * T, T)
+        G = Φ * B_VEL
+        Q += m.σ^2 * (G * G')
+    end
+    return (Q + Q') / 2
+end
+
+"""
+    srp_error_response(model, ref, revs) -> Vector{SVector{6,Float64}}
+
+The response of the dispersion to a relative error in the SRP acceleration, one
+6-vector per revolution: for revolution `k` (from `(k − 1)T` to `kT` on the
+reference's clock, starting at apolune),
+
+    bₖ = ∫₀ᵀ Φ(T, τ) B a((k − 1)T + τ) dτ,
+
+with `a` the model's acceleration ([`srp_acceleration`](@ref)), so that a truth
+acceleration `(1 + ε) a` adds `ε bₖ` to the deviation at the next apolune. It
+changes from one revolution to the next because the Sun turns once per synodic
+month. Computed as the central difference `(x(T; +a) − x(T; −a)) / 2` of the
+nonlinear flow from the reference state, which cancels the even-order terms
+(the second-order term is about 1e-4 of the first at full SRP). Nondimensional.
+"""
+function srp_error_response(m::SRPModel, ref::ReferenceOrbit, revs::Integer)
+    T = ref.period
+    sys = ref.system
+    x0 = state_at(ref, 0.0)
+    out = Vector{SVector{6,Float64}}(undef, revs)
+    for k in 1:revs
+        t0 = (k - 1) * T
+        plus = propagate(x0, T; sys, accel = τ -> srp_acceleration(m, τ), t0)
+        minus = propagate(x0, T; sys, accel = τ -> -srp_acceleration(m, τ), t0)
+        out[k] = SVector{6,Float64}((plus - minus) / 2)
+    end
+    return out
+end
+
+"""
+    lincov(setup; process_noise = nothing, desaturation = nothing, srp_error = nothing,
+           nav = nothing, insertion = nothing) -> NamedTuple
 
 Linear covariance analysis of a [`MonteCarloSetup`](@ref): its controller's
 [`linear_gain`](@ref), navigation error and mode, insertion error, execution
 model and number of revolutions, about the reference at apolune. Not
 represented: the minimum-maneuver threshold, the fallback horizons, SRP (unless
 given as `process_noise`, a [`ProcessNoise`](@ref) applied over each
-revolution, as Davis et al. do in their linear analysis), desaturations and
-failures. `nav` and `insertion` (6×6) override the setup's isotropic
-covariances, for budgets by source.
+revolution, as Davis et al. do in their linear analysis), desaturations (unless
+given as `desaturation`, a [`DesaturationModel`](@ref), through
+[`desaturation_cov`](@ref); the setup's own desaturations are not used, so
+earlier results stay as they were) and failures. `srp_error`, a `NamedTuple`
+`(; model, σ_cr, σ_area)` such as [`davis2017_srp`](@ref) returns, adds the
+error of the SRP acceleration as Monte Carlo draws it: a relative error `σ_cr`
+held over the run and `σ_area` redrawn each revolution (their product, a
+second-order term, is left out), through [`srp_error_response`](@ref) and the
+`bias` input of [`lincov_recursion`](@ref). The nominal SRP, which the targeter
+models, is not part of it. `nav` and `insertion` (6×6) override the setup's
+isotropic covariances, for budgets by source.
 
 Returns `(; P, P_after, U, expected_dv, mean_annual_dv_mps)`: the recursion of
 [`lincov_recursion`](@ref) and the mean annual ΔV, `Σ E|uₖ|` over the time of
 `revs` reference periods, in m/s per year.
 """
 function lincov(s::MonteCarloSetup; process_noise::Union{Nothing,ProcessNoise} = nothing,
+                desaturation::Union{Nothing,DesaturationModel} = nothing, srp_error = nothing,
                 nav = nothing, insertion = nothing)
     ref = s.ref
     sys = ref.system
@@ -203,14 +284,19 @@ function lincov(s::MonteCarloSetup; process_noise::Union{Nothing,ProcessNoise} =
     M = monodromy(ref)
     Π = section_projection(ref)
     Q = process_noise === nothing ? zeros(6, 6) : process_noise_cov(process_noise, state_at(ref, 0.0), T; sys)
+    desaturation === nothing || (Q = Q + desaturation_cov(desaturation, ref))
     R = nav === nothing ? _diag6(s.navigation.σ_r, s.navigation.σ_v) : nav
     P0 = insertion === nothing ? _diag6(s.insertion.σ_r, s.insertion.σ_v) : insertion
+    bias = _srp_bias(srp_error, ref, s.revs)
     r = lincov_recursion(M, Π, K; nav = R, mode = s.navigation.mode, insertion = P0, Q,
-                         execution = s.execution, revs = s.revs)
+                         execution = s.execution, revs = s.revs, bias)
     years = s.revs * T * time_unit(sys) / (SECONDS_PER_DAY * 365.25)
     annual = sum(r.expected_dv) * velocity_unit(sys) * 1000 / years
     return (; r..., mean_annual_dv_mps = annual)
 end
+
+_srp_bias(::Nothing, ref, revs) = nothing
+_srp_bias(e, ref, revs) = (; b = srp_error_response(e.model, ref, revs), σ_constant = e.σ_cr, σ_per_rev = e.σ_area)
 
 # square root of a positive semidefinite matrix (for sampling with singular covariances)
 function _psd_sqrt(A::AbstractMatrix)
@@ -218,45 +304,92 @@ function _psd_sqrt(A::AbstractMatrix)
     return E.vectors * Diagonal(sqrt.(max.(E.values, 0.0)))
 end
 
-"""
-    lincov_samples(setup, n; process_noise = nothing, rng = Xoshiro(0)) -> Vector{Float64}
+# A factor L with L Lᵀ = A: the diagonal square root for a diagonal A (so that
+# isotropic errors draw exactly as `_draw` does), else the eigen square root,
+# which also serves singular covariances.
+function _factor(A::AbstractMatrix)
+    Am = Matrix{Float64}(A)
+    isdiag(Am) && return SMatrix{6,6,Float64,36}(Diagonal(sqrt.(max.(diag(Am), 0.0))))
+    return SMatrix{6,6,Float64,36}(_psd_sqrt(Am))
+end
 
-Annual ΔV (m/s per year) of `n` runs of the linearized loop: the same recursion
-as [`lincov`](@ref), but with sampled insertion, navigation, execution and
-process noise instead of covariances. Execution errors are drawn from the
-execution model for each sampled command. Used for the 99th percentile, which
-the covariances alone do not give.
+"""
+    linear_loop_samples(M, Π, K, n; nav, insertion, Q = zeros(6, 6), execution = nothing,
+                        mode = :truth, revs, rng = Xoshiro(0)) -> Vector{Float64}
+
+`n` runs of the linearized loop of [`lincov_recursion`](@ref), with the same
+arguments, sampled instead of propagated as covariances: per run, the total
+`Σₖ |uₖ|` over `revs` maneuvers (nondimensional). Each run draws, in this order,
+the insertion error (six normals), then per revolution the navigation error
+(six), the execution error for the sampled command (from the execution model,
+for example three normals for a [`GatesModel`](@ref)) and the coast noise `Q`
+(six). With a `bias` (as in [`lincov_recursion`](@ref)), each run also draws
+its constant part once, after the insertion error, and its per-revolution part
+after the coast noise. The number of draws does not depend on the covariances,
+so runs at different error levels from the same `rng` seed use common random
+numbers.
+"""
+function linear_loop_samples(M::AbstractMatrix, Π::AbstractMatrix, K::AbstractMatrix, n::Integer;
+                             nav::AbstractMatrix, insertion::AbstractMatrix, Q::AbstractMatrix = zeros(6, 6),
+                             execution = nothing, mode::Symbol = :truth, revs::Integer,
+                             rng::AbstractRNG = Xoshiro(0), bias = nothing)
+    mode in (:truth, :knowledge) || throw(ArgumentError("mode must be :truth or :knowledge"))
+    M = SMatrix{6,6,Float64,36}(M)
+    Π = SMatrix{6,6,Float64,36}(Π)
+    K = SMatrix{3,6,Float64,18}(K)
+    LR, LP = _factor(nav), _factor(insertion)
+    LQ = SMatrix{6,6,Float64,36}(_psd_sqrt(Matrix{Float64}(Q)))
+    z6() = SVector{6}(ntuple(_ -> randn(rng), Val(6)))
+    out = Vector{Float64}(undef, n)
+    bias === nothing || length(bias.b) >= revs || throw(ArgumentError("bias.b needs one response per revolution"))
+    for i in 1:n
+        δx = LP * z6()
+        ε = bias === nothing ? 0.0 : bias.σ_constant * randn(rng)
+        total = 0.0
+        for k in 1:revs
+            e = LR * z6()
+            u = mode === :truth ? -(K * δx) : -(K * (δx + e))
+            total += norm(u)
+            w = execution === nothing ? zero(SVector{3,Float64}) : execution_error(execution, u, rng)
+            δx = mode === :truth ? δx + e + B_VEL * (u + w) : δx + B_VEL * (u + w)
+            δx = M * δx + LQ * z6()
+            bias === nothing || (δx += SVector{6,Float64}(bias.b[k]) * (ε + bias.σ_per_rev * randn(rng)))
+            δx = Π * δx
+        end
+        out[i] = total
+    end
+    return out
+end
+
+"""
+    lincov_samples(setup, n; process_noise = nothing, desaturation = nothing, srp_error = nothing,
+                   nav = nothing, insertion = nothing, rng = Xoshiro(0)) -> Vector{Float64}
+
+Annual ΔV (m/s per year) of `n` runs of the linearized loop: the same model as
+[`lincov`](@ref), with the same optional arguments, but sampled
+([`linear_loop_samples`](@ref)) instead of propagated as covariances.
+Execution errors are drawn from the execution model for each sampled command.
+Used for the 99th percentile, which the covariances alone do not give.
 """
 function lincov_samples(s::MonteCarloSetup, n::Integer; process_noise::Union{Nothing,ProcessNoise} = nothing,
-                        rng::AbstractRNG = Xoshiro(0))
+                        desaturation::Union{Nothing,DesaturationModel} = nothing, srp_error = nothing,
+                        nav = nothing, insertion = nothing, rng::AbstractRNG = Xoshiro(0))
     ref = s.ref
     sys = ref.system
     T = ref.period
     K = linear_gain(s.controller, ref)
-    M = SMatrix{6,6,Float64,36}(monodromy(ref))
+    M = monodromy(ref)
     Π = section_projection(ref)
-    LQ = process_noise === nothing ? zeros(6, 6) :
-         _psd_sqrt(process_noise_cov(process_noise, state_at(ref, 0.0), T; sys))
-    LQ = SMatrix{6,6,Float64,36}(LQ)
-    nav = s.navigation
+    Q = process_noise === nothing ? zeros(6, 6) :
+        Matrix(process_noise_cov(process_noise, state_at(ref, 0.0), T; sys))
+    desaturation === nothing || (Q = Q + desaturation_cov(desaturation, ref))
+    R = nav === nothing ? _diag6(s.navigation.σ_r, s.navigation.σ_v) : nav
+    P0 = insertion === nothing ? _diag6(s.insertion.σ_r, s.insertion.σ_v) : insertion
     years = s.revs * T * time_unit(sys) / (SECONDS_PER_DAY * 365.25)
     scale = velocity_unit(sys) * 1000 / years
-    out = Vector{Float64}(undef, n)
-    for i in 1:n
-        δx = _draw(s.insertion.σ_r, s.insertion.σ_v, rng)
-        total = 0.0
-        for _ in 1:s.revs
-            e = _draw(nav.σ_r, nav.σ_v, rng)
-            u = nav.mode === :truth ? -(K * δx) : -(K * (δx + e))
-            total += norm(u)
-            w = s.execution === nothing ? zero(SVector{3,Float64}) : execution_error(s.execution, u, rng)
-            δx = nav.mode === :truth ? δx + e + B_VEL * (u + w) : δx + B_VEL * (u + w)
-            q = LQ * SVector{6}(ntuple(_ -> randn(rng), Val(6)))
-            δx = Π * (M * δx + q)
-        end
-        out[i] = total * scale
-    end
-    return out
+    tot = linear_loop_samples(M, Π, K, n; nav = R, insertion = P0, Q, execution = s.execution,
+                              mode = s.navigation.mode, revs = s.revs, rng, bias = _srp_bias(srp_error, ref, s.revs))
+    return tot .* scale
 end
 
 # -----------------------------------------------------------------------------

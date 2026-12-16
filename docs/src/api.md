@@ -135,6 +135,19 @@ expected_norm
 lincov_recursion
 lincov
 lincov_samples
+linear_loop_samples
+desaturation_cov
+srp_error_response
 second_order_moments
 reference_tensors
+```
+
+## Sensitivity analysis
+
+```@docs
+saltelli_design
+sobol_indices
+pce_sobol
+ishigami
+ishigami_indices
 ```

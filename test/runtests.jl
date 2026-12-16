@@ -32,5 +32,6 @@ end
     include("test_montecarlo.jl")
     include("test_navigation.jl")
     include("test_lincov.jl")
+    include("test_sensitivity.jl")
     FULL_TESTS && include("test_literature_slow.jl")
 end
