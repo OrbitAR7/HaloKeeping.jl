@@ -712,3 +712,319 @@ first, the low-error case is at 1.86 and the medium-error case is at the limit, 
 *commit 9e6b38c; Julia 1.12.3, 10 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 6314 s for 10000 trials run now, 0 more loaded from checkpoints; 2026-12-07 21:24*
 
 
+## Burn placement with a filter in the loop
+
+Annual ΔV (m/s per year) by burn phase with an EKF in the loop (continuous DSN
+tracking, 24 h data cutoff before each maneuver), against knowledge error
+injected independently at each maneuver with the EKF's average covariance at
+that phase (matched) and with its average covariance for maneuvers at apolune
+(constant), and against Davis et al. (2022)'s injected error displacing the
+spacecraft. Gateway execution and desaturation errors, x-axis crossing control,
+1000 trials of 50 revolutions, paired on seeds. Matched against constant
+separates the effect of worse knowledge at a phase from the effect of the phase
+itself; the EKF against matched is the effect of the filter's errors being
+correlated from one maneuver to the next. The linear columns use the survey's
+covariance (previous table); the filter's 1σ is from the Monte Carlo runs,
+maneuvers 2 to 50.
+
+| φ | TA (°) | EKF failed | velocity 1σ at the burn (mm/s) | EKF mean [95% CI] | matched mean [95% CI] | constant mean [95% CI] | Davis 2022 injected mean [95% CI] | EKF / matched [95% CI] | matched / constant [95% CI] | EKF / EKF at φ = 0 [95% CI] | linear matched | linear constant |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.00 | 180.0 | 0 | 3.34 | 0.809 [0.804, 0.815] | 0.843 [0.837, 0.848] | 0.843 [0.837, 0.848] | 0.835 [0.829, 0.841] | 0.960 [0.951, 0.969] | 1 | 1 | 0.838 | 0.838 |
+| 0.20 | 190.1 | 0 | 3.34 | 0.872 [0.867, 0.878] | 0.900 [0.894, 0.906] | 0.901 [0.894, 0.907] | 0.893 [0.887, 0.899] | 0.969 [0.960, 0.978] | 1.000 [0.999, 1.000] | 1.078 [1.068, 1.087] | 0.904 | 0.904 |
+| 0.35 | 201.7 | 0 | 3.34 | 0.930 [0.924, 0.936] | 0.949 [0.942, 0.955] | 0.949 [0.943, 0.955] | 0.953 [0.947, 0.959] | 0.980 [0.971, 0.990] | 1.000 [0.999, 1.000] | 1.149 [1.138, 1.160] | 0.953 | 0.953 |
+| 0.45 | 220.2 | 0 | 3.40 | 0.882 [0.876, 0.888] | 0.903 [0.897, 0.909] | 0.907 [0.900, 0.912] | 1.133 [1.125, 1.141] | 0.977 [0.967, 0.986] | 0.996 [0.994, 0.999] | 1.090 [1.080, 1.100] | — | 0.910 |
+| 0.55 | 139.8 | 5 | 10.86 | 1.294 [1.278, 1.312] | 1.507 [1.489, 1.526] | 0.693 [0.689, 0.698] | 0.951 [0.943, 0.958] | 0.859 [0.845, 0.874] | 2.173 [2.150, 2.198] | 1.598 [1.576, 1.622] | — | 0.693 |
+| 0.65 | 158.3 | 0 | 11.33 | 1.346 [1.337, 1.356] | 1.595 [1.582, 1.607] | 0.745 [0.740, 0.749] | 0.760 [0.755, 0.764] | 0.844 [0.835, 0.853] | 2.142 [2.127, 2.155] | 1.663 [1.646, 1.679] | 1.574 | 0.743 |
+| 0.80 | 169.9 | 0 | 3.38 | 0.759 [0.754, 0.764] | 0.791 [0.786, 0.796] | 0.791 [0.786, 0.796] | 0.793 [0.788, 0.798] | 0.960 [0.951, 0.969] | 1.000 [0.998, 1.003] | 0.938 [0.928, 0.946] | 0.789 | 0.788 |
+
+**Linear map with the filter's knowledge.** Linear mean annual ΔV over the
+survey phases: knowledge error with the survey covariance of each tracking
+schedule (matched), with the apolune covariance of continuous tracking held
+at every phase (constant), and Davis et al. (2022)'s injected error displacing
+the spacecraft (from the first table).
+
+| φ | TA (°) | constant | matched, continuous 24 h | matched, continuous 4 h | matched, perilune gap | matched, three passes | Davis 2022 injected |
+|---|---|---|---|---|---|---|---|
+| 0.00 | 180.0 | 0.838 | 0.838 | 0.838 | 0.838 | 0.839 | 0.832 |
+| 0.05 | 182.3 | 0.855 | 0.855 | 0.855 | 0.855 | 0.855 | 0.848 |
+| 0.10 | 184.7 | 0.871 | 0.871 | 0.871 | 0.871 | 0.872 | 0.863 |
+| 0.15 | 187.3 | 0.887 | 0.887 | 0.887 | 0.888 | 0.888 | 0.879 |
+| 0.20 | 190.1 | 0.904 | 0.904 | 0.904 | 0.904 | 0.905 | 0.896 |
+| 0.25 | 193.4 | 0.921 | 0.921 | 0.921 | 0.921 | 0.922 | 0.914 |
+| 0.30 | 197.1 | 0.938 | 0.938 | 0.938 | 0.938 | 0.939 | 0.933 |
+| 0.35 | 201.7 | 0.953 | 0.953 | 0.953 | 0.953 | 0.954 | 0.956 |
+| 0.40 | 208.1 | 0.959 | 0.959 | 0.959 | 0.959 | 0.959 | 0.990 |
+| 0.60 | 151.9 | 0.724 | 1.606 | 0.730 | 1.605 | 1.605 | 0.764 |
+| 0.65 | 158.3 | 0.743 | 1.574 | 0.744 | 1.671 | 1.593 | 0.758 |
+| 0.70 | 162.9 | 0.759 | 0.778 | 0.759 | 1.718 | 0.782 | 0.766 |
+| 0.75 | 166.6 | 0.774 | 0.777 | 0.773 | 1.761 | 0.794 | 0.777 |
+| 0.80 | 169.9 | 0.788 | 0.789 | 0.788 | 1.805 | 0.792 | 0.789 |
+| 0.85 | 172.7 | 0.804 | 0.804 | 0.804 | 0.806 | 0.805 | 0.803 |
+
+*commit 41aaa5f; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 15771 s for 53000 trials run now, 0 more loaded from checkpoints; 2026-12-17 19:12*
+
+
+## Burn placement and cadence (linear analysis)
+
+Mean annual ΔV (m/s per year) from the linear covariance recursion on the
+maneuver-to-maneuver map, for x-axis crossing control with maneuvers at phase
+φ after the spacecraft's apolune crossing (TA: the reference's osculating true
+anomaly about the Moon there; hours after apolune), every 1, 2 or 3
+revolutions, and for Floquet-mode control every revolution. 50 revolutions, no
+SRP, no minimum maneuver. Davis 2017 low: 1 km and 1 cm/s (3σ per axis)
+displacing the spacecraft, fixed Gaussian execution error, no desaturations.
+Gateway: 1.5 km and 0.8 cm/s displacing the spacecraft, Gates execution
+errors, four desaturations per revolution, the one before the maneuver moving
+with it. The linear analysis leaves out failures and the fallback horizons;
+near perilune (φ near 0.5) the targeting sensitivity to the burn becomes small
+and the linear cost very large.
+
+
+**Davis 2017 low.**
+
+| φ | TA (°) | hours after apolune | x-axis, every revolution | every 2 | every 3 | Floquet mode, every revolution |
+|---|---|---|---|---|---|---|
+| 0.00 | 180.0 | 0.0 | 0.355 | 0.381 | 0.554 | 0.355 |
+| 0.05 | 182.3 | 7.9 | 0.354 | 0.380 | 0.553 | 0.354 |
+| 0.10 | 184.7 | 15.7 | 0.353 | 0.379 | 0.551 | 0.353 |
+| 0.15 | 187.3 | 23.6 | 0.353 | 0.378 | 0.550 | 0.353 |
+| 0.20 | 190.1 | 31.5 | 0.353 | 0.378 | 0.550 | 0.352 |
+| 0.25 | 193.4 | 39.4 | 0.353 | 0.379 | 0.551 | 0.353 |
+| 0.30 | 197.1 | 47.2 | 0.356 | 0.382 | 0.555 | 0.356 |
+| 0.35 | 201.7 | 55.1 | 0.365 | 0.391 | 0.569 | 0.365 |
+| 0.40 | 208.1 | 63.0 | 0.396 | 0.425 | 0.619 | 0.397 |
+| 0.41 | 209.8 | 64.6 | 0.411 | 0.440 | 0.641 | 0.411 |
+| 0.42 | 211.8 | 66.1 | 0.431 | 0.462 | 0.674 | 0.432 |
+| 0.43 | 214.0 | 67.7 | 0.461 | 0.493 | 0.720 | 0.462 |
+| 0.44 | 216.8 | 69.3 | 0.505 | 0.541 | 0.791 | 0.506 |
+| 0.45 | 220.2 | 70.9 | 0.575 | 0.616 | 0.902 | 0.576 |
+| 0.46 | 224.7 | 72.4 | 0.691 | 0.741 | 1.088 | 0.694 |
+| 0.47 | 231.1 | 74.0 | 0.905 | 0.971 | 1.430 | 0.908 |
+| 0.48 | 241.6 | 75.6 | 1.370 | 1.471 | 2.175 | 1.375 |
+| 0.49 | 264.6 | 77.2 | 2.817 | 3.030 | 4.501 | 2.831 |
+| 0.50 | 0.0 | 78.7 | 8.565 | 9.223 | 13.779 | 8.615 |
+| 0.51 | 95.4 | 80.3 | 2.846 | 3.051 | 4.457 | 2.827 |
+| 0.52 | 118.4 | 81.9 | 1.372 | 1.470 | 2.146 | 1.363 |
+| 0.53 | 128.9 | 83.5 | 0.897 | 0.962 | 1.402 | 0.892 |
+| 0.54 | 135.3 | 85.0 | 0.681 | 0.730 | 1.063 | 0.678 |
+| 0.55 | 139.8 | 86.6 | 0.565 | 0.606 | 0.882 | 0.563 |
+| 0.56 | 143.2 | 88.2 | 0.498 | 0.534 | 0.777 | 0.497 |
+| 0.57 | 146.0 | 89.8 | 0.457 | 0.490 | 0.712 | 0.456 |
+| 0.58 | 148.2 | 91.3 | 0.431 | 0.462 | 0.671 | 0.430 |
+| 0.59 | 150.2 | 92.9 | 0.414 | 0.443 | 0.644 | 0.413 |
+| 0.60 | 151.9 | 94.5 | 0.402 | 0.431 | 0.626 | 0.402 |
+| 0.65 | 158.3 | 102.4 | 0.377 | 0.404 | 0.587 | 0.377 |
+| 0.70 | 162.9 | 110.2 | 0.370 | 0.396 | 0.576 | 0.370 |
+| 0.75 | 166.6 | 118.1 | 0.366 | 0.393 | 0.571 | 0.367 |
+| 0.80 | 169.9 | 126.0 | 0.364 | 0.390 | 0.567 | 0.365 |
+| 0.85 | 172.7 | 133.9 | 0.362 | 0.389 | 0.564 | 0.363 |
+| 0.90 | 175.3 | 141.7 | 0.361 | 0.387 | 0.562 | 0.362 |
+| 0.95 | 177.7 | 149.6 | 0.360 | 0.386 | 0.560 | 0.360 |
+
+**Gateway baseline.**
+
+| φ | TA (°) | hours after apolune | x-axis, every revolution | every 2 | every 3 | Floquet mode, every revolution |
+|---|---|---|---|---|---|---|
+| 0.00 | 180.0 | 0.0 | 0.832 | 0.968 | 1.436 | 0.834 |
+| 0.05 | 182.3 | 7.9 | 0.848 | 0.987 | 1.464 | 0.850 |
+| 0.10 | 184.7 | 15.7 | 0.863 | 1.006 | 1.492 | 0.865 |
+| 0.15 | 187.3 | 23.6 | 0.879 | 1.025 | 1.521 | 0.881 |
+| 0.20 | 190.1 | 31.5 | 0.896 | 1.044 | 1.550 | 0.897 |
+| 0.25 | 193.4 | 39.4 | 0.914 | 1.065 | 1.581 | 0.915 |
+| 0.30 | 197.1 | 47.2 | 0.933 | 1.088 | 1.614 | 0.934 |
+| 0.35 | 201.7 | 55.1 | 0.956 | 1.113 | 1.651 | 0.957 |
+| 0.40 | 208.1 | 63.0 | 0.990 | 1.147 | 1.702 | 0.992 |
+| 0.41 | 209.8 | 64.6 | 1.001 | 1.158 | 1.718 | 1.003 |
+| 0.42 | 211.8 | 66.1 | 1.017 | 1.172 | 1.739 | 1.019 |
+| 0.43 | 214.0 | 67.7 | 1.039 | 1.193 | 1.769 | 1.041 |
+| 0.44 | 216.8 | 69.3 | 1.074 | 1.226 | 1.818 | 1.076 |
+| 0.45 | 220.2 | 70.9 | 1.135 | 1.285 | 1.905 | 1.138 |
+| 0.46 | 224.7 | 72.4 | 1.252 | 1.401 | 2.077 | 1.256 |
+| 0.47 | 231.1 | 74.0 | 1.503 | 1.656 | 2.455 | 1.508 |
+| 0.48 | 241.6 | 75.6 | 2.127 | 2.310 | 3.426 | 2.136 |
+| 0.49 | 264.6 | 77.2 | 4.238 | 4.566 | 6.791 | 4.259 |
+| 0.50 | 0.0 | 78.7 | 12.847 | 13.839 | 20.697 | 12.923 |
+| 0.51 | 95.4 | 80.3 | 4.272 | 4.585 | 6.704 | 4.243 |
+| 0.52 | 118.4 | 81.9 | 2.101 | 2.270 | 3.321 | 2.088 |
+| 0.53 | 128.9 | 83.5 | 1.383 | 1.504 | 2.200 | 1.376 |
+| 0.54 | 135.3 | 85.0 | 1.080 | 1.187 | 1.739 | 1.076 |
+| 0.55 | 139.8 | 86.6 | 0.931 | 1.035 | 1.519 | 0.929 |
+| 0.56 | 143.2 | 88.2 | 0.853 | 0.957 | 1.407 | 0.852 |
+| 0.57 | 146.0 | 89.8 | 0.810 | 0.916 | 1.347 | 0.810 |
+| 0.58 | 148.2 | 91.3 | 0.786 | 0.893 | 1.314 | 0.786 |
+| 0.59 | 150.2 | 92.9 | 0.772 | 0.880 | 1.297 | 0.773 |
+| 0.60 | 151.9 | 94.5 | 0.764 | 0.874 | 1.287 | 0.765 |
+| 0.65 | 158.3 | 102.4 | 0.758 | 0.871 | 1.285 | 0.759 |
+| 0.70 | 162.9 | 110.2 | 0.766 | 0.883 | 1.302 | 0.767 |
+| 0.75 | 166.6 | 118.1 | 0.777 | 0.897 | 1.324 | 0.779 |
+| 0.80 | 169.9 | 126.0 | 0.789 | 0.913 | 1.347 | 0.791 |
+| 0.85 | 172.7 | 133.9 | 0.803 | 0.929 | 1.372 | 0.805 |
+| 0.90 | 175.3 | 141.7 | 0.816 | 0.946 | 1.397 | 0.818 |
+| 0.95 | 177.7 | 149.6 | 0.831 | 0.963 | 1.423 | 0.833 |
+
+**Minimum and flat region.** The least-cost phase on the grid for each cadence,
+and the grid phases within 2% and 5% of that cadence's minimum.
+
+| error set | cadence | minimum | at φ (TA) | within 2% | within 5% | minimum / every-revolution minimum |
+|---|---|---|---|---|---|---|
+| Davis 2017 low | every 1 | 0.353 | 0.20 (190°) | 0.00 to 0.30 (180° to 197°) | 0.70 to 0.35 (163° to 202°) | 1.000 |
+| Davis 2017 low | every 2 | 0.378 | 0.20 (190°) | 0.00 to 0.30 (180° to 197°) | 0.70 to 0.35 (163° to 202°) | 1.072 |
+| Davis 2017 low | every 3 | 0.550 | 0.20 (190°) | 0.95 to 0.30 (178° to 197°) | 0.70 to 0.35 (163° to 202°) | 1.560 |
+| Gateway baseline | every 1 | 0.758 | 0.65 (158°) | 0.59 to 0.70 (150° to 163°) | 0.58 to 0.80 (148° to 170°) | 1.000 |
+| Gateway baseline | every 2 | 0.871 | 0.65 (158°) | 0.59 to 0.70 (150° to 163°) | 0.58 to 0.80 (148° to 170°) | 1.150 |
+| Gateway baseline | every 3 | 1.285 | 0.65 (158°) | 0.59 to 0.70 (150° to 163°) | 0.57 to 0.80 (146° to 170°) | 1.696 |
+
+**Location against cadence.** Cost at each phase relative to the minimum over
+all phases and cadences, for a few phases away from perilune.
+
+| error set | cadence | φ = 0 | 0.2 | 0.35 | 0.4 | 0.6 | 0.65 | 0.8 |
+|---|---|---|---|---|---|---|---|---|
+| Davis 2017 low | every 1 | 1.007 | 1.000 | 1.035 | 1.124 | 1.140 | 1.070 | 1.033 |
+| Davis 2017 low | every 2 | 1.080 | 1.072 | 1.109 | 1.204 | 1.222 | 1.147 | 1.108 |
+| Davis 2017 low | every 3 | 1.572 | 1.560 | 1.614 | 1.755 | 1.775 | 1.665 | 1.609 |
+| Gateway baseline | every 1 | 1.098 | 1.182 | 1.262 | 1.307 | 1.009 | 1.000 | 1.042 |
+| Gateway baseline | every 2 | 1.277 | 1.378 | 1.469 | 1.514 | 1.153 | 1.150 | 1.204 |
+| Gateway baseline | every 3 | 1.895 | 2.045 | 2.179 | 2.246 | 1.699 | 1.696 | 1.778 |
+
+*commit 41aaa5f; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds none (linear analysis); run time 5 s for 0 trials run now, 0 more loaded from checkpoints; 2026-12-17 14:49*
+
+
+## Burn placement checked by Monte Carlo
+
+Monte Carlo checks of the linear map: 1000 trials each, 50 revolutions, seeds
+1-1000, same error sets as the linear table (injected error displacing the
+spacecraft; no SRP, no minimum maneuver). Mean and 99th percentile of the
+annual ΔV (m/s per year) with 95% bootstrap intervals; failed trials (targeting
+failures or escapes) are counted and left out of the statistics. The ratio is
+paired, over the seeds that succeed in both runs, against maneuvers at apolune
+every revolution with the same errors.
+
+| error set | φ | TA (°) | cadence | failed | mean [95% CI] | p99 [95% CI] | mean / φ = 0 every revolution [95% CI] | linear mean | Monte Carlo / linear |
+|---|---|---|---|---|---|---|---|---|---|
+| Gateway baseline | 0.00 | 180.0 | every 1 | 0 | 0.835 [0.829, 0.841] | 1.042 [1.034, 1.073] | 1 | 0.832 | 1.004 |
+| Gateway baseline | 0.20 | 190.1 | every 1 | 0 | 0.893 [0.887, 0.899] | 1.124 [1.110, 1.138] | 1.070 [1.060, 1.080] | 0.896 | 0.997 |
+| Gateway baseline | 0.35 | 201.7 | every 1 | 0 | 0.953 [0.947, 0.959] | 1.204 [1.184, 1.242] | 1.141 [1.131, 1.152] | 0.956 | 0.997 |
+| Gateway baseline | 0.45 | 220.2 | every 1 | 2 | 1.133 [1.125, 1.141] | 1.434 [1.403, 1.487] | 1.358 [1.346, 1.371] | 1.135 | 0.998 |
+| Gateway baseline | 0.50 | 0.0 | every 1 | 1000 | — | — | — | 12.847 | — |
+| Gateway baseline | 0.55 | 139.8 | every 1 | 0 | 0.951 [0.943, 0.958] | 1.252 [1.220, 1.325] | 1.139 [1.127, 1.152] | 0.931 | 1.021 |
+| Gateway baseline | 0.65 | 158.3 | every 1 | 0 | 0.760 [0.755, 0.764] | 0.958 [0.920, 0.985] | 0.910 [0.901, 0.918] | 0.758 | 1.002 |
+| Gateway baseline | 0.80 | 169.9 | every 1 | 0 | 0.793 [0.788, 0.798] | 0.985 [0.974, 1.018] | 0.949 [0.941, 0.958] | 0.789 | 1.004 |
+| Gateway baseline | 0.00 | 180.0 | every 2 | 0 | 0.993 [0.984, 1.003] | 1.386 [1.352, 1.414] | 1.190 [1.176, 1.204] | 0.968 | 1.026 |
+| Gateway baseline | 0.65 | 158.3 | every 2 | 0 | 0.884 [0.874, 0.894] | 1.255 [1.213, 1.378] | 1.059 [1.046, 1.073] | 0.871 | 1.014 |
+| Gateway baseline | 0.00 | 180.0 | every 3 | 0 | 1.541 [1.519, 1.566] | 2.531 [2.445, 2.584] | 1.846 [1.816, 1.879] | 1.436 | 1.073 |
+| Gateway baseline | 0.65 | 158.3 | every 3 | 3 | 1.392 [1.371, 1.413] | 2.321 [2.204, 2.511] | 1.667 [1.641, 1.693] | 1.285 | 1.083 |
+| Davis 2017 low | 0.00 | 180.0 | every 1 | 0 | 0.355 [0.353, 0.357] | 0.450 [0.440, 0.459] | 1 | 0.355 | 1.001 |
+| Davis 2017 low | 0.35 | 201.7 | every 1 | 0 | 0.366 [0.363, 0.368] | 0.461 [0.450, 0.465] | 1.029 [1.020, 1.038] | 0.365 | 1.002 |
+| Davis 2017 low | 0.50 | 0.0 | every 1 | 1000 | — | — | — | 8.565 | — |
+| Davis 2017 low | 0.65 | 158.3 | every 1 | 0 | 0.376 [0.374, 0.378] | 0.463 [0.459, 0.468] | 1.059 [1.049, 1.069] | 0.377 | 0.997 |
+| Davis 2017 low | 0.00 | 180.0 | every 2 | 0 | 0.381 [0.377, 0.384] | 0.528 [0.511, 0.542] | 1.072 [1.060, 1.084] | 0.381 | 1.000 |
+
+*commit 41aaa5f; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 15715 s for 53000 trials run now, 0 more loaded from checkpoints; 2026-12-17 19:11*
+
+
+## Navigation knowledge at the burn by phase
+
+The EKF's knowledge of the state at the maneuver as a function of the burn
+phase, for four tracking schedules (DSN range and range rate as in Newman and
+Davis, AAS 23-114; passes tied to the orbit, data cutoff before each maneuver).
+Gateway baseline otherwise, x-axis crossing control. 100 trials of
+12 revolutions per phase and schedule, maneuvers 3 to
+12 of each (the first sees the insertion error). The filter's
+average 1σ per axis, and the RMS of its actual errors.
+
+| tracking | φ | TA (°) | failed | position 1σ (km) | velocity 1σ (mm/s) | velocity RMS (mm/s) |
+|---|---|---|---|---|---|---|
+| continuous, 24 h cutoff | 0.00 | 180.0 | 0 | 0.050 | 3.34 | 3.39 |
+| continuous, 24 h cutoff | 0.05 | 182.3 | 0 | 0.049 | 3.34 | 3.46 |
+| continuous, 24 h cutoff | 0.10 | 184.7 | 0 | 0.049 | 3.34 | 3.36 |
+| continuous, 24 h cutoff | 0.15 | 187.3 | 0 | 0.049 | 3.34 | 3.36 |
+| continuous, 24 h cutoff | 0.20 | 190.1 | 0 | 0.049 | 3.34 | 3.39 |
+| continuous, 24 h cutoff | 0.25 | 193.4 | 0 | 0.049 | 3.34 | 3.33 |
+| continuous, 24 h cutoff | 0.30 | 197.1 | 0 | 0.049 | 3.34 | 3.36 |
+| continuous, 24 h cutoff | 0.35 | 201.7 | 0 | 0.049 | 3.34 | 3.33 |
+| continuous, 24 h cutoff | 0.40 | 208.1 | 0 | 0.051 | 3.35 | 3.28 |
+| continuous, 24 h cutoff | 0.60 | 151.9 | 0 | 0.558 | 11.40 | 11.18 |
+| continuous, 24 h cutoff | 0.65 | 158.3 | 0 | 0.716 | 11.36 | 10.83 |
+| continuous, 24 h cutoff | 0.70 | 162.9 | 0 | 0.182 | 3.85 | 3.80 |
+| continuous, 24 h cutoff | 0.75 | 166.6 | 0 | 0.127 | 3.50 | 3.54 |
+| continuous, 24 h cutoff | 0.80 | 169.9 | 0 | 0.083 | 3.38 | 3.44 |
+| continuous, 24 h cutoff | 0.85 | 172.7 | 0 | 0.063 | 3.35 | 3.34 |
+| continuous, 4 h cutoff | 0.00 | 180.0 | 0 | 0.043 | 3.34 | 3.33 |
+| continuous, 4 h cutoff | 0.05 | 182.3 | 0 | 0.043 | 3.34 | 3.35 |
+| continuous, 4 h cutoff | 0.10 | 184.7 | 0 | 0.043 | 3.34 | 3.37 |
+| continuous, 4 h cutoff | 0.15 | 187.3 | 0 | 0.043 | 3.34 | 3.29 |
+| continuous, 4 h cutoff | 0.20 | 190.1 | 0 | 0.043 | 3.34 | 3.34 |
+| continuous, 4 h cutoff | 0.25 | 193.4 | 0 | 0.043 | 3.34 | 3.34 |
+| continuous, 4 h cutoff | 0.30 | 197.1 | 0 | 0.043 | 3.34 | 3.41 |
+| continuous, 4 h cutoff | 0.35 | 201.7 | 0 | 0.043 | 3.34 | 3.42 |
+| continuous, 4 h cutoff | 0.40 | 208.1 | 0 | 0.043 | 3.34 | 3.36 |
+| continuous, 4 h cutoff | 0.60 | 151.9 | 0 | 0.075 | 3.54 | 3.46 |
+| continuous, 4 h cutoff | 0.65 | 158.3 | 0 | 0.061 | 3.39 | 3.37 |
+| continuous, 4 h cutoff | 0.70 | 162.9 | 0 | 0.051 | 3.36 | 3.36 |
+| continuous, 4 h cutoff | 0.75 | 166.6 | 0 | 0.045 | 3.34 | 3.44 |
+| continuous, 4 h cutoff | 0.80 | 169.9 | 0 | 0.043 | 3.34 | 3.32 |
+| continuous, 4 h cutoff | 0.85 | 172.7 | 0 | 0.043 | 3.34 | 3.30 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.00 | 180.0 | 0 | 0.083 | 3.37 | 3.34 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.05 | 182.3 | 0 | 0.075 | 3.36 | 3.32 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.10 | 184.7 | 0 | 0.071 | 3.35 | 3.29 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.15 | 187.3 | 0 | 0.069 | 3.35 | 3.37 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.20 | 190.1 | 0 | 0.067 | 3.35 | 3.35 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.25 | 193.4 | 0 | 0.065 | 3.35 | 3.41 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.30 | 197.1 | 0 | 0.064 | 3.35 | 3.35 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.35 | 201.7 | 0 | 0.063 | 3.35 | 3.38 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.40 | 208.1 | 0 | 0.065 | 3.37 | 3.38 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.60 | 151.9 | 0 | 0.559 | 11.41 | 11.63 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.65 | 158.3 | 0 | 0.846 | 12.37 | 12.58 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.70 | 162.9 | 0 | 1.161 | 13.47 | 13.32 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.75 | 166.6 | 0 | 1.506 | 14.70 | 15.13 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.80 | 169.9 | 0 | 1.884 | 16.06 | 15.94 |
+| continuous, 24 h cutoff, none within 24 h of perilune | 0.85 | 172.7 | 0 | 0.163 | 3.51 | 3.45 |
+| three 8-hour passes, 24 h cutoff | 0.00 | 180.0 | 0 | 0.131 | 3.46 | 3.43 |
+| three 8-hour passes, 24 h cutoff | 0.05 | 182.3 | 0 | 0.139 | 3.46 | 3.40 |
+| three 8-hour passes, 24 h cutoff | 0.10 | 184.7 | 0 | 0.144 | 3.46 | 3.42 |
+| three 8-hour passes, 24 h cutoff | 0.15 | 187.3 | 0 | 0.144 | 3.44 | 3.45 |
+| three 8-hour passes, 24 h cutoff | 0.20 | 190.1 | 0 | 0.143 | 3.43 | 3.40 |
+| three 8-hour passes, 24 h cutoff | 0.25 | 193.4 | 0 | 0.151 | 3.44 | 3.42 |
+| three 8-hour passes, 24 h cutoff | 0.30 | 197.1 | 0 | 0.155 | 3.46 | 3.44 |
+| three 8-hour passes, 24 h cutoff | 0.35 | 201.7 | 0 | 0.169 | 3.53 | 3.50 |
+| three 8-hour passes, 24 h cutoff | 0.40 | 208.1 | 0 | 0.191 | 3.76 | 3.75 |
+| three 8-hour passes, 24 h cutoff | 0.60 | 151.9 | 0 | 0.559 | 11.41 | 11.25 |
+| three 8-hour passes, 24 h cutoff | 0.65 | 158.3 | 0 | 0.753 | 11.63 | 11.70 |
+| three 8-hour passes, 24 h cutoff | 0.70 | 162.9 | 0 | 0.197 | 3.91 | 3.85 |
+| three 8-hour passes, 24 h cutoff | 0.75 | 166.6 | 0 | 0.240 | 4.00 | 3.98 |
+| three 8-hour passes, 24 h cutoff | 0.80 | 169.9 | 0 | 0.172 | 3.70 | 3.75 |
+| three 8-hour passes, 24 h cutoff | 0.85 | 172.7 | 0 | 0.160 | 3.58 | 3.67 |
+
+*commit 41aaa5f; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-100 per phase and schedule; run time 693 s for 6000 trials run now, 0 more loaded from checkpoints; 2026-12-17 15:00*
+
+
+## Perilune tracking gap and data cutoff by burn phase
+
+What the tracking schedule costs as a function of burn phase, with an EKF in
+the loop (Gateway baseline errors, x-axis crossing control, 1000 trials of 50
+revolutions). Each variant against continuous tracking with a 24 h cutoff at the
+same phase, paired on seeds: a 4 h cutoff; no data within 24 h of perilune;
+the three 8-hour passes per revolution; and the perilune gap with the
+pre-maneuver desaturation moved before the data cutoff (0.22 of a period before
+the maneuver instead of 0.02).
+
+| tracking | φ | TA (°) | failed | velocity 1σ at the burn (mm/s) | mean [95% CI] | p99 [95% CI] | mean / continuous 24 h [95% CI] | p99 / continuous 24 h [95% CI] |
+|---|---|---|---|---|---|---|---|---|
+| continuous, 4 h cutoff | 0.00 | 180.0 | 0 | 3.34 | 0.806 [0.800, 0.811] | 1.021 [1.006, 1.037] | 0.995 [0.986, 1.004] | 1.004 [0.981, 1.028] |
+| continuous, 4 h cutoff | 0.35 | 201.7 | 0 | 3.34 | 0.929 [0.923, 0.935] | 1.159 [1.147, 1.175] | 0.999 [0.990, 1.008] | 0.979 [0.963, 1.017] |
+| continuous, 4 h cutoff | 0.65 | 158.3 | 0 | 3.39 | 0.714 [0.709, 0.718] | 0.897 [0.888, 0.917] | 0.530 [0.525, 0.535] | 0.514 [0.487, 0.536] |
+| continuous, no data within 24 h of perilune | 0.00 | 180.0 | 0 | 3.37 | 0.810 [0.805, 0.816] | 1.035 [0.995, 1.045] | 1.001 [0.992, 1.011] | 1.018 [0.977, 1.042] |
+| continuous, no data within 24 h of perilune | 0.35 | 201.7 | 0 | 3.35 | 0.928 [0.922, 0.935] | 1.155 [1.146, 1.174] | 0.998 [0.989, 1.008] | 0.976 [0.963, 1.021] |
+| continuous, no data within 24 h of perilune | 0.65 | 158.3 | 0 | 12.34 | 1.426 [1.415, 1.437] | 1.906 [1.850, 1.954] | 1.060 [1.049, 1.070] | 1.091 [1.031, 1.144] |
+| continuous, no data within 24 h of perilune | 0.80 | 169.9 | 0 | 16.02 | 1.539 [1.528, 1.550] | 1.990 [1.944, 2.085] | 2.028 [2.009, 2.047] | 2.108 [2.010, 2.206] |
+| three 8-hour passes | 0.00 | 180.0 | 0 | 3.46 | 0.809 [0.804, 0.814] | 1.029 [1.013, 1.080] | 0.999 [0.990, 1.009] | 1.012 [0.989, 1.065] |
+| three 8-hour passes | 0.65 | 158.3 | 0 | 11.60 | 1.367 [1.356, 1.377] | 1.833 [1.760, 1.921] | 1.016 [1.005, 1.027] | 1.050 [0.989, 1.129] |
+| no data within 24 h of perilune, desaturation before the cutoff | 0.00 | 180.0 | 0 | 1.73 | 0.758 [0.754, 0.763] | 0.948 [0.927, 0.964] | 0.937 [0.928, 0.946] | 0.932 [0.911, 0.960] |
+
+**Desaturation timing with the perilune gap**, at φ = 0: the early
+pre-maneuver desaturation against the usual one, both with no data within 24 h
+of perilune: mean ratio 0.936 [0.928, 0.944].
+
+*commit 41aaa5f; Julia 1.12.3, 12 threads; HaloKeeping 0.1.0-DEV, OrbitalMechanics 1.0.0@98a43ae, LiouvilleMixtures 0.1.0-DEV@fdb1b23, EstimationToolkit 0.9.1@9337396, OrdinaryDiffEqVerner 2.4.2; seeds 1-1000; run time 15811 s for 53000 trials run now, 0 more loaded from checkpoints; 2026-12-17 19:12*
+
+

@@ -28,9 +28,13 @@ errors as the length of the error vector: within 7% and 11% of their means.*
 - a navigation filter in the loop (EKF, checked against a UKF) on simulated
   ground tracking;
 - attribution of annual ΔV to its error sources: a budget by source checked
-  against Monte Carlo, and Sobol indices over the error levels.
+  against Monte Carlo, and Sobol indices over the error levels;
+- where along the orbit and how often to maneuver, with injected error and with
+  the filter in the loop, and what the tracking schedule and data cutoff cost
+  there.
 
-Not done yet: the study of burn and measurement placement.
+Not done: an ephemeris model, and placement for a controller that also targets
+the perilune time, as the Gateway's does.
 
 ## Problems
 
@@ -42,7 +46,19 @@ Not done yet: the study of burn and measurement placement.
    attribution that includes interactions, the same attribution for the 99th
    percentile, and a check of the linear budget against Monte Carlo.
 2. Where on the orbit should measurements and burns be placed, and how does that
-   change when navigation error depends on orbit position?
+   change when navigation error depends on orbit position? Davis et al. (AAS
+   22-545, pp. 13–14) already swept the burn's true anomaly in an ephemeris
+   model, for a targeter that also holds the perilune time, with 24 h and 4 h
+   data cutoffs: flat minima near 160° and 200°, and the 160° burn ineffective
+   with a 24 h cutoff because its state is measured near perilune. Newman et
+   al. (AAS 18-388, p. 13) show navigation errors growing sharply around
+   perilune without tracking, and Shimane et al. (arXiv 2512.01182) sweep the
+   burn within 15° of apolune with a filter in the loop. What this repository
+   adds is the map over burn phase and cadence for x-axis crossing control
+   alone, from linear analysis checked by Monte Carlo, and a controlled test
+   of why the best place moves when a filter supplies the knowledge: the same
+   loop with the filter, with injected error of the filter's covariance at
+   each phase, and with its apolune covariance held at every phase.
 3. How far is the standard x-axis crossing heuristic from a tuned linear-quadratic
    feedback policy under the same information?
 4. Where does linear covariance analysis stop agreeing with nonlinear Monte Carlo?
@@ -104,6 +120,17 @@ maneuvers but not their errors, and the controller sees its estimate. Station
 geometry, the measurement model and the filter equations are in the
 derivations.
 
+Placement: maneuvers at a fixed time after the spacecraft's own apolune
+crossing, every one, two or three revolutions. x-axis crossing targets the
+perilune crossing six revolutions after the next one. The desaturation before
+the maneuver moves with it; the three around perilune stay. Tracking passes are
+tied to the orbit, with the data cutoff before each maneuver. The linear
+analysis maps the dispersion from one maneuver to the next (through the
+apolune crossing) and is checked against 1000-trial Monte Carlo runs. A survey
+of short filter runs gives the filter's covariance at the maneuver by phase,
+which the linear analysis then injects. With maneuvers at apolune every
+revolution the harness reproduces the earlier trials bit for bit.
+
 Attribution: each error source alone through both the linear analysis and
 1000 Monte Carlo trials. Then Sobol indices of mean and 99th-percentile annual
 ΔV over the error levels, each varied over a range that spans the published
@@ -116,8 +143,8 @@ recover the analytic indices of the Ishigami test function.
 
 Results so far cover attribution (question 1), the check against published
 costs, the comparison of controllers (question 3), the validity of linear
-covariance analysis (question 4) and the filter in the loop (question 5).
-Placement (question 2) is not done yet. All numbers are from
+covariance analysis (question 4), the filter in the loop (question 5) and
+placement (question 2). All numbers are from
 `results/summary.md`: 1000 trials per case, 95% bootstrap intervals, annual ΔV
 in m/s per year. Navigation errors are those of Davis et al. (2017) read per
 axis unless stated.
@@ -231,6 +258,125 @@ EKF in the loop under three tracking schedules and one desaturation timing,
 with a UKF, and with injected navigation error: the filter's own average
 covariance, an isotropic error of the same size, and Davis et al.'s (2022)
 Gateway error. 1000 trials per case (the UKF 200).*
+
+- **Without a filter, how often to burn matters more than where, except near
+  perilune.**
+  - Setup: x-axis crossing control with the burn at a fixed fraction φ of the
+    period after the spacecraft's apolune crossing (true anomaly from the
+    reference orbit), every one, two or three revolutions. Davis et al.'s (2017)
+    low error set and the Gateway baseline (with its four desaturations per
+    revolution), injected navigation error, no SRP and no minimum maneuver. The
+    linear map over φ is checked by 1000-trial Monte Carlo at 17 points.
+  - At the low error set the minimum is flat. Every phase from apolune to 0.3
+    of the period after it (180° to 197°) is within 2% of the least cost, 0.353
+    m/s per year at φ = 0.2, and apolune is 0.7% above it. Guzzetti et al. (2017)
+    found apolune cheapest for this targeter, as reported by Davis et al. (2022,
+    p. 13).
+  - With the Gateway desaturations the minimum moves to φ = 0.65, a day after
+    perilune (158°); 150° to 163° is within 2%. Apolune costs 1.098 times the
+    minimum in the linear map, and Monte Carlo gives 158° over apolune 0.910
+    [0.901, 0.918]. Davis et al. (2022) found a minimum near 160° for a targeter
+    that also holds the perilune time, in an ephemeris model.
+  - A burn every second revolution costs 1.072 (low) and 1.150 (Gateway) times
+    the every-revolution minimum, at the same best phase; every third, 1.560 and
+    1.696. Every third revolution costs more than a burn every revolution at any
+    phase more than 0.06 of a period (about 9 hours) from perilune. On the
+    Gateway baseline, every second revolution at 158° costs 1.059 [1.046, 1.073]
+    times every revolution at apolune.
+  - Monte Carlo agrees with the linear map within 3% at one and two
+    revolutions, and is 7–8% above it at three.
+  - So the expectation holds in part: cadence matters more than location
+    outside a band around perilune, but the broad minimum is near apolune only
+    without desaturations.
+  - Near perilune the cost rises steeply, to 8.6 and 12.8 m/s per year in the
+    linear map at perilune itself. There all 1000 trials fail in both error
+    sets: the velocity targeted at the perilune crossing barely responds to a
+    burn made there, and the targeter does not converge. Floquet-mode control
+    has the same peak in the linear map (within 1% of x-axis crossing at every
+    phase), so the high cost near perilune is not specific to this targeter.
+- **With a filter and a 24 h data cutoff, the cheapest place under injected
+  error becomes one of the most expensive.**
+  - Setup: the Gateway baseline with the EKF on continuous tracking and a 24 h
+    cutoff before each burn, 1000 trials of 50 revolutions at seven phases.
+    Each is paired on seeds with injected error of the filter's own average
+    covariance at that phase (matched), and of its apolune covariance at every
+    phase (constant).
+  - For burns at 140° and 158° the filter's velocity error at the burn is 10.9
+    and 11.3 mm/s per axis, against 3.3–3.4 at the other phases. The cutoff
+    falls before perilune, so the burn is planned before the filter has seen
+    the desaturations there (all three at 140°, two of them at 158°).
+  - With the filter, annual ΔV at 158° is 1.663 [1.646, 1.679] times that at
+    apolune, where injected Gateway error made it 0.910 times. Of the seven
+    phases, the cheapest with the filter is 170° (φ = 0.8): 0.938 [0.928, 0.946]
+    times apolune. The linear map with the filter's covariance puts the minimum
+    at 163° to 167° (0.778 and 0.777 m/s per year).
+  - The worse knowledge accounts for the change. Matched over constant
+    injection is 2.14 to 2.17 at 140° and 158°, and 0.996 to 1.000 at the other
+    phases. The filter costs 2–4% less than matched injection away from
+    perilune (as at apolune above), and 14–16% less at 140° and 158°. Why is
+    not tested here.
+  - A 4 h cutoff removes the effect. At 158° the velocity error is 3.39 mm/s
+    and the cost halves (0.530 [0.525, 0.535] of the 24 h cutoff): 0.714 [0.709,
+    0.718] m/s per year, against 0.806 [0.800, 0.811] at apolune with the same
+    cutoff. This reproduces, for x-axis crossing in the CR3BP with a filter in
+    the loop, what Davis et al. (2022, pp. 13–14) report for their targeter in
+    an ephemeris model: the 160° burn best with a 4 h cutoff and ineffective
+    with a 24 h one. What is added here is the separation of the mechanism:
+    knowledge at the burn, not the burn location itself.
+- **A perilune tracking gap costs nothing unless the data cutoff falls inside
+  it.**
+  - Setup: as above, with no data within 24 h of perilune, or the three 8-hour
+    passes, against continuous tracking at the same phase.
+  - With the burn at apolune or at φ = 0.35 the gap changes nothing: 1.001
+    [0.992, 1.011] and 0.998 [0.989, 1.008]. At 170° the cutoff falls at the
+    end of the gap, so the filter has had no data since a day before perilune.
+    Its velocity error is 16.0 mm/s per axis and the cost doubles: 2.028
+    [2.009, 2.047]. The linear map with the survey's covariance overpredicts it
+    (1.805 against 1.539 [1.528, 1.550] m/s per year).
+  - At 158° the gap adds 6% (1.060 [1.049, 1.070]) to a cost the cutoff has
+    already raised. Three passes add 1.6% there (1.016 [1.005, 1.027]) and
+    nothing at apolune (0.999 [0.990, 1.009]).
+  - Newman et al. (AAS 18-388, p. 13) show orbit determination errors growing
+    near perilune without tracking. Here that growth matters only for burns
+    whose data end inside the gap.
+  - With the gap and the burn at apolune, moving the pre-burn desaturation
+    before the cutoff halves the velocity error (1.73 against 3.37 mm/s) and
+    lowers the cost by 6% (0.936 [0.928, 0.944]), as with three passes above.
+  - Limits of the placement results:
+    - the CR3BP;
+    - x-axis crossing, not the Gateway's targeter that also holds the perilune
+      time;
+    - burns at a fixed time after apolune;
+    - an assumed desaturation schedule: three around perilune, and one just
+      before the burn that moves with it;
+    - filter Monte Carlo at seven phases only, and a filter survey of 100
+      trials of 12 revolutions per phase behind the linear map's covariance.
+  - Source: `scripts/placement.jl`, rows "Burn placement and cadence (linear
+    analysis)", "Burn placement checked by Monte Carlo", "Navigation knowledge
+    at the burn by phase", "Burn placement with a filter in the loop" and
+    "Perilune tracking gap and data cutoff by burn phase"; the figures below.
+
+![Annual ΔV against burn phase and cadence](results/figures/placement_map.png)
+
+*Mean annual ΔV of x-axis crossing control from the linear map against the burn
+phase (fraction of the period after apolune, with true anomaly), for a burn
+every one, two and three revolutions, and for Floquet-mode control. Markers are
+1000-trial Monte Carlo means, coloured by cadence. At perilune (φ = 0.5) every
+Monte Carlo trial fails.*
+
+![Burn placement with a filter in the loop](results/figures/placement_filter.png)
+
+*Top: mean annual ΔV (95% intervals) with the EKF in the loop (continuous
+tracking, 24 h cutoff), with injected error of the filter's covariance at each
+phase and of its apolune covariance, and with Davis et al.'s (2022) injected
+error; lines are the linear map. Bottom: the filter's velocity 1σ at the burn
+by phase under four tracking schedules (100-trial survey).*
+
+![Tracking schedule and data cutoff by burn phase](results/figures/perilune_gap.png)
+
+*Annual ΔV with each tracking variant over continuous tracking with a 24 h
+cutoff at the same burn phase (EKF in the loop, 1000 trials, paired on seeds).
+Dashed lines are the linear map with the survey's covariance.*
 
 - **x-axis crossing costs 12–19% more than a tuned linear-quadratic controller
   given the same information, with burns at apolune.** The LQ weights were tuned
@@ -373,10 +519,10 @@ perilune. The dip at perilune is narrower than that spacing.*
 
 ## Verification
 
-- 435 tests in the fast tier (449 with the full tier), run in CI on every push on Julia LTS (1.10)
+- 551 tests in the fast tier (569 with the full tier), run in CI on every push on Julia LTS (1.10)
   and current stable, plus a docs build. A full tier, weekly and on demand, adds
-  a reduced literature comparison and a 200-trial check of the linear analysis
-  against Monte Carlo. Line coverage of `src/` is above 99%.
+  a reduced literature comparison and 200-trial checks of the linear analysis
+  against Monte Carlo, with maneuvers at apolune and at two other phases. Line coverage of `src/` is above 99%.
 - Reference orbit:
   - closure 1e-13 after one period;
   - agreement with an independent integrator to 4e-13;
@@ -415,6 +561,17 @@ perilune. The dip at perilune is narrower than that spacing.*
   - against nonlinear Monte Carlo on the orbit (above);
   - the expected length of a Gaussian impulse against its closed form;
   - the second-order moments against sampling.
+- Placement:
+  - with maneuvers at apolune every revolution, 12 trials pinned before the
+    change (injected error, and the filter under three tracking schedules)
+    reproduce bit for bit; the tests pin them, the filter cases to a relative
+    1e-6;
+  - burn epochs, cadence, the moved desaturation and the tracking cutoff and
+    gap are checked trial by trial; at φ = 0.3 and 0.65 the noise-free loop
+    spends nothing on the reference and settles after an insertion error;
+  - the maneuver-to-maneuver map against central differences of the nonlinear
+    flow (4e-8), and the linear analysis at a phase and cadence against
+    sampling, and in the full tier against 200-trial Monte Carlo at two phases.
 - Sensitivity estimators: the Sobol estimators recover all six analytic indices
   of the Ishigami function within their 99% intervals, and the first-order
   indices sum to at most one within error; the polynomial chaos expansion
@@ -436,8 +593,7 @@ perilune. The dip at perilune is narrower than that spacing.*
     by 18° to 29°). Measurements are instantaneous and geometric (no light time
     or media delays). The 10-minute sample spacing and 10° elevation mask are
     assumed, not from the papers.
-  - The filter runs with x-axis crossing control only, with maneuvers at
-    apolune.
+  - The filter runs with x-axis crossing control only.
 - **Error readings.** Davis et al.'s error statements can be read two ways ("3σ"
   per axis or of the vector length; fixed execution error as a Gaussian or of
   fixed size). Both readings are reported; the vector reading was added after
@@ -448,8 +604,6 @@ perilune. The dip at perilune is narrower than that spacing.*
   - One tuned LQ weight pair (phase-free, medium error) lies on the edge of the
     tuning grid. There the velocity weight has no effect any more: the linear
     analysis, searched out to 10⁹, finds the same limit.
-  - Monte Carlo maneuvers are at apolune only. Placement is studied only in the
-    linear analysis so far.
 - **Linear analysis.** It omits the minimum maneuver, the fallback horizons
   (which supply about half the burns at medium navigation error) and the
   deterministic cost of nominal SRP. The phase-holding LQ has no linear form in
@@ -460,7 +614,7 @@ perilune. The dip at perilune is narrower than that spacing.*
   - The model behind them is the linear analysis. At the largest levels it is
     26% low in the 99th percentile.
   - Placement and cadence are design choices, not uncertain levels, and are
-    left to the placement study.
+    studied separately (above).
   - Only x-axis crossing control on the Gateway baseline is attributed.
 - **Reference orbit.**
   - The perilune radius is 3249.3 km, against "approximately 3233 km" in Davis
@@ -469,8 +623,6 @@ perilune. The dip at perilune is narrower than that spacing.*
   - The 9:2 member of the CR3BP family depends on the characteristic time
     unit: with the units of JPL's periodic-orbit catalogue it has a perilune
     radius of 2936 km instead.
-- **Not yet done:** burn and measurement placement (with the filter, where its
-  knowledge varies around the orbit).
 
 ## Reproduce
 
@@ -481,6 +633,6 @@ julia --project=scripts -t auto scripts/reproduce_all.jl
 ```
 
 The last command regenerates every table in `results/summary.md` and every
-figure in `results/figures/`, in about three hours on 12 threads. Each script
+figure in `results/figures/`, in about seven and a half hours on 12 threads. Each script
 checkpoints its Monte Carlo runs and can be run on its own. No external data is
 used (see `data/MANIFEST.md`).

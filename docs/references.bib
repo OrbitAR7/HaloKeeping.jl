@@ -82,7 +82,7 @@
   number    = {AAS 22-545},
   year      = {2022},
   url       = {https://ntrs.nasa.gov/api/citations/20220010495/downloads/AAS_Charlotte_DavSchWilSprMigHow.pdf},
-  note      = {Title, authors and paper number verified 30 Nov 2026 against the NTRS PDF; the conference (AAS/AIAA Astrodynamics Specialist Conference, Charlotte) is inferred from the file name, not printed. Used: 9:2 NRHO stability index "approximately 1.3", p. 2; baseline navigation (1.5 km, 0.8 cm/s), execution (1.5%, 1 deg, 1.42 mm/s) and desaturation (four per revolution, 1 cm/s) errors, all 3-sigma, p. 2. The paper is inconsistent on SRP: its text on p. 2 gives area-to-mass 0.02 m^2/kg with 3-sigma errors of 15% in area and 30% in reflectivity, its Table 1 on p. 3 gives 0.01 m^2/kg with 30% in area and 15% in reflectivity; this repository uses the SRP data of AAS 17-269 instead.}
+  note      = {Title, authors and paper number verified 30 Nov 2026 against the NTRS PDF; the conference (AAS/AIAA Astrodynamics Specialist Conference, Charlotte) is inferred from the file name, not printed. Used: 9:2 NRHO stability index "approximately 1.3", p. 2; baseline navigation (1.5 km, 0.8 cm/s), execution (1.5%, 1 deg, 1.42 mm/s) and desaturation (four per revolution, 1 cm/s) errors, all 3-sigma, p. 2. The paper is inconsistent on SRP: its text on p. 2 gives area-to-mass 0.02 m^2/kg with 3-sigma errors of 15% in area and 30% in reflectivity, its Table 1 on p. 3 gives 0.01 m^2/kg with 30% in area and 15% in reflectivity; this repository uses the SRP data of AAS 17-269 instead. Maneuver placement, checked 17 Dec 2026 against the same PDF: maneuvers at a set osculating true anomaly, for example 200 deg, "approximately one day prior to perilune passage" (p. 3), with targets on vx and the perilune time; p. 13, Fig. 13a: mean annual OM cost against burn true anomaly, each point a 100-trial one-year Monte Carlo, for 24 h and 4 h OD data cutoffs, with flat local minima near 160 and 200 deg; 160 deg is lowest with the 4 h cutoff and "ineffective" with the 24 h cutoff, whose state is measured near perilune; burns at 180 deg are expensive when perilune-time targets are included; p. 14, Fig. 13b: below about 20 h of cutoff 160 deg costs less than 200 deg, above it the cost at 160 deg rises sharply; 160 deg is about 26 h after perilune. How the cutoff enters their navigation error is not described in the passage read.}
 }
 
 @misc{jplperiodicorbits2026,
@@ -128,21 +128,21 @@
 }
 
 @inproceedings{guzzetti2017stationkeeping,
-  author    = {Guzzetti, Davide and others},
+  author    = {Guzzetti, Davide and Zimovan, Emily M. and Howell, Kathleen C. and Davis, Diane C.},
   title     = {Stationkeeping Analysis for Spacecraft in Lunar Near Rectilinear Halo Orbits},
   booktitle = {AAS/AIAA Space Flight Mechanics Meeting},
   number    = {AAS 17-395},
   year      = {2017},
-  note      = {Unverified.}
+  note      = {Not read. Authors as listed in the references of AAS 17-269 and AAS 22-545 (checked 17 Dec 2026), which give the title as "Stationkeeping Methodologies for Spacecraft in Lunar Near Rectilinear Halo Orbits"; Shimane et al. (arXiv 2512.01182) give "Analysis". The paper number is unverified. Cited only through AAS 22-545 (p. 13: lowest cost "at apolune precisely" when only vx is targeted) and Shimane et al. (low sensitivity between about 160 and 200 deg).}
 }
 
 @inproceedings{newman2018stationkeeping,
-  author    = {Newman, Clark P. and others},
+  author    = {Newman, Clark P. and Davis, Diane C. and Whitley, Ryan J. and Guinn, Joseph R. and Ryne, Mark S.},
   title     = {Stationkeeping, Orbit Determination, and Attitude Control for Spacecraft in Near Rectilinear Halo Orbits},
   booktitle = {AAS/AIAA Astrodynamics Specialist Conference},
   number    = {AAS 18-388},
   year      = {2018},
-  note      = {Unverified.}
+  note      = {Title, authors and number verified 17 Dec 2026 against the preprint PDF; the conference is not printed on it. Used: p. 6, with a 3 cm/s maneuver threshold "an OMM is only required about every other revolution"; p. 13, OD position and velocity errors "increase dramatically" around perilune during periods without DSN tracking, and tracking tailored to cover perilune reduces them.}
 }
 
 @article{zimovanspreen2020nrho,

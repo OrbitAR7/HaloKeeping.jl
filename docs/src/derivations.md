@@ -640,8 +640,10 @@ The SRP bias input is not carried over; the placement study has no SRP.
 insensitive to an impulse: ``|\mathbf{g}_u|`` is small, so the minimum-norm
 correction ``K = \mathbf{g}_u\mathbf{g}^\mathsf{T}/|\mathbf{g}_u|^2`` is large.
 For a maneuver at perilune itself, a deviation of 0.4 km asks for 16 mm/s, and
-the Monte Carlo loop fails in targeting. This is a property of a vx-only
-targeter: Davis et al. (2022) also target the perilune time.
+the Monte Carlo loop fails in targeting. Floquet-mode control, which cancels
+the unstable mode instead, has the same peak in the linear map, so the high
+cost is not specific to this targeter. Whether a targeter that also holds the
+perilune time, as Davis et al. (2022) use, avoids it is not tested here.
 
 **Filter covariance by phase.** To run the linear map with the filter's
 knowledge, a short survey (100 trials of 12 revolutions per phase and tracking
@@ -650,8 +652,7 @@ to 12. It enters the recursion as a knowledge error of that covariance
 ("matched"); the covariance at apolune held at every phase is the "constant"
 case. Matched against constant separates "knowledge is worse at this phase"
 from "this phase amplifies the same error"; the filter against matched
-injection is the effect of the filter's errors being correlated between
-maneuvers.
+injection is what independent draws of the same covariance leave out.
 
 ## Sensitivity analysis
 

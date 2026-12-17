@@ -7,8 +7,10 @@ checked against nonlinear Monte Carlo, and attribution of annual ΔV to its sour
 The package holds the 9:2 reference orbit, the error and disturbance models,
 three stationkeeping controllers, a Monte Carlo harness, a navigation filter in
 the loop, linear covariance analysis and variance-based sensitivity analysis.
-The equations are on the Derivations page and every function on the API page.
-Burn and measurement placement is not done yet.
+It also places the maneuver anywhere along the orbit, every one or more
+revolutions, with tracking tied to the orbit and a data cutoff before each
+maneuver. The equations are on the Derivations page and every function on the
+API page.
 
 ```@docs
 HaloKeeping

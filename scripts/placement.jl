@@ -317,8 +317,8 @@ that phase (matched) and with its average covariance for maneuvers at apolune
 spacecraft. Gateway execution and desaturation errors, x-axis crossing control,
 $N trials of 50 revolutions, paired on seeds. Matched against constant
 separates the effect of worse knowledge at a phase from the effect of the phase
-itself; the EKF against matched is the effect of the filter's errors being
-correlated from one maneuver to the next. The linear columns use the survey's
+itself; the EKF against matched is what independent injection of the same
+covariance leaves out. The linear columns use the survey's
 covariance (previous table); the filter's 1σ is from the Monte Carlo runs,
 maneuvers 2 to 50.
 
