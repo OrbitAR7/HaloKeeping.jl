@@ -32,21 +32,25 @@ const DSN_COMPLEXES = (goldstone = (35.43, 243.11), madrid = (40.43, 355.75), ca
 
 """
     GroundTracking(; stations, σ_range_m, σ_rate_mm_s, σ_bias_m, passes,
-                   interval, mask_deg = 10.0, perilune_gap = 0.0)
+                   interval, mask_deg = 10.0, perilune_gap = 0.0, cutoff = 0.0)
 
-Range and range-rate from ground stations, in passes scheduled relative to each
-maneuver:
+Range and range-rate from ground stations, in passes scheduled relative to the
+spacecraft's apolune crossing at the start of each revolution (the maneuver,
+when maneuvers are at apolune):
 
 - `stations`: `(latitude, east longitude)` pairs in degrees;
 - `σ_range_m`, `σ_rate_mm_s`: white measurement noise (1σ, metres and mm/s);
 - `σ_bias_m`: a range bias drawn afresh for each pass and constant within it
   (1σ, metres); the filter estimates it, starting from this prior at each pass;
 - `passes`: `(start, end)` of each pass as nondimensional times after the
-  maneuver. All must end before 0.9 of the reference period;
+  apolune crossing, in time order, all within one reference period;
 - `interval`: spacing of the samples within a pass (nondimensional time);
 - `mask_deg`: elevation mask;
 - `perilune_gap`: no samples within this time (nondimensional) of perilune,
-  taken as half a reference period after the maneuver.
+  taken as half a reference period after the apolune crossing;
+- `cutoff`: no samples within this time (nondimensional) before a maneuver,
+  the data cutoff for maneuver planning. Maneuver epochs are taken on the
+  nominal schedule, `phase` periods after the apolune crossing.
 
 Within a pass one station tracks at a time, chosen on the reference orbit: the
 visible station that will see the longest unbroken run of samples. When it sets,
@@ -62,53 +66,87 @@ struct GroundTracking
     interval::Float64
     mask::Float64
     perilune_gap::Float64
+    cutoff::Float64
     function GroundTracking(; stations, σ_range_m::Real, σ_rate_mm_s::Real, σ_bias_m::Real,
-                            passes, interval::Real, mask_deg::Real = 10.0, perilune_gap::Real = 0.0)
+                            passes, interval::Real, mask_deg::Real = 10.0, perilune_gap::Real = 0.0,
+                            cutoff::Real = 0.0)
         σ_range_m > 0 && σ_rate_mm_s > 0 && σ_bias_m >= 0 ||
             throw(ArgumentError("measurement noise must be positive and the bias non-negative"))
         interval > 0 || throw(ArgumentError("interval must be positive"))
         isempty(stations) && throw(ArgumentError("need at least one station"))
         ps = [SVector{2,Float64}(p[1], p[2]) for p in passes]
         all(p -> 0 <= p[1] < p[2], ps) || throw(ArgumentError("each pass needs 0 ≤ start < end"))
+        all(k -> ps[k][2] <= ps[k+1][1], 1:length(ps)-1) ||
+            throw(ArgumentError("passes must be in time order and must not overlap"))
+        cutoff >= 0 && perilune_gap >= 0 || throw(ArgumentError("cutoff and perilune_gap must be non-negative"))
         st = [SVector{2,Float64}(deg2rad(s[1]), deg2rad(s[2])) for s in stations]
-        new(st, σ_range_m, σ_rate_mm_s, σ_bias_m, ps, interval, deg2rad(mask_deg), perilune_gap)
+        new(st, σ_range_m, σ_rate_mm_s, σ_bias_m, ps, interval, deg2rad(mask_deg), perilune_gap, cutoff)
     end
 end
 
 """
     newman_davis_tracking(period; schedule = :three_passes, perilune_gap_hours = 0.0,
-                          interval_minutes = 10.0, sys = SYSTEM) -> GroundTracking
+                          cutoff_hours = 24.0, phase = 0.0, interval_minutes = 10.0,
+                          sys = SYSTEM) -> GroundTracking
 
 Deep Space Network tracking of the Gateway as modelled by Newman and Davis (AAS
 23-114, pp. 3 and 5, Table 2) and Newman, Davis and Cryan (AAS 21-345, Table 2):
 2-way range and range rate from Goldstone, Madrid and Canberra, with 1σ noise of
-1 m and 0.1 mm/s and a range bias of 7.5 m (1σ) per pass. `period` is the
-reference period (nondimensional); perilune is taken half a period after the
-maneuver.
+1 m and 0.1 mm/s and a range bias of 7.5 m (1σ) per pass, and a data cutoff
+`cutoff_hours` before each maneuver ("the OMM is targeted 24 hours prior to
+execution"). `period` is the reference period (nondimensional); perilune is
+taken half a period after the apolune crossing, and maneuvers `phase` periods
+after it.
 
 - `schedule = :three_passes`: their uncrewed schedule, three 8-hour passes per
-  revolution: after the maneuver, ending 24 h before perilune; starting 24 h
-  after perilune; and ending 24 h before the next maneuver (the data cutoff, as
-  "the OMM is targeted 24 hours prior to execution").
-- `schedule = :continuous`: tracking from the maneuver to the same data cutoff,
-  as for their crewed case ("tracked continuously").
+  revolution: ending 24 h before perilune; starting 24 h after perilune; and
+  ending at the data cutoff before the maneuver (a pass that would cross the
+  apolune crossing is split there, and passes that overlap are merged).
+- `schedule = :continuous`: tracking all the time except within the cutoff
+  before a maneuver, as for their crewed case ("tracked continuously").
+
+With maneuvers at apolune (`phase = 0`) and the 24-hour cutoff, the passes are
+`(Tp − 32 h, Tp − 24 h)`, `(Tp + 24 h, Tp + 32 h)` and `(T − 32 h, T − 24 h)`,
+or continuous tracking from the maneuver to `T − 24 h`.
 
 Not from the papers: the 10-minute sample spacing and the 10° elevation mask.
 Their range-rate bias, mass and SRP-area errors and lunar gravity mismodelling
 are not modelled.
 """
 function newman_davis_tracking(period::Real; schedule::Symbol = :three_passes,
-                               perilune_gap_hours::Real = 0.0, interval_minutes::Real = 10.0,
-                               sys::CR3BPSystem = SYSTEM)
+                               perilune_gap_hours::Real = 0.0, cutoff_hours::Real = 24.0, phase::Real = 0.0,
+                               interval_minutes::Real = 10.0, sys::CR3BPSystem = SYSTEM)
+    0 <= phase < 1 || throw(ArgumentError("phase must lie in [0, 1)"))
     h = from_days(1 / 24, sys)
     Tp, Tn = period / 2, float(period)
-    passes = schedule === :three_passes ?
-             [(Tp - 32h, Tp - 24h), (Tp + 24h, Tp + 32h), (Tn - 32h, Tn - 24h)] :
-             schedule === :continuous ? [(0.0, Tn - 24h)] :
-             throw(ArgumentError("schedule must be :three_passes or :continuous"))
+    c = cutoff_hours * h
+    if schedule === :three_passes
+        tb = phase * Tn + Tn                       # the next maneuver, seen from the crossing a period before it
+        last = (tb - (cutoff_hours + 8) * h, tb - c)
+        last = last[2] > Tn ? (last[1] - Tn, last[2] - Tn) : last
+        raw = [(Tp - 32h, Tp - 24h), (Tp + 24h, Tp + 32h)]
+        if last[1] < 0
+            push!(raw, (0.0, last[2]), (last[1] + Tn, Tn))
+        else
+            push!(raw, last)
+        end
+        sort!(raw)
+        passes = Tuple{Float64,Float64}[]
+        for p in raw
+            if !isempty(passes) && p[1] <= passes[end][2]
+                passes[end] = (passes[end][1], max(passes[end][2], p[2]))
+            else
+                push!(passes, p)
+            end
+        end
+    elseif schedule === :continuous
+        passes = [(0.0, Tn)]
+    else
+        throw(ArgumentError("schedule must be :three_passes or :continuous"))
+    end
     return GroundTracking(; stations = collect(values(DSN_COMPLEXES)), σ_range_m = 1.0, σ_rate_mm_s = 0.1,
                           σ_bias_m = 7.5, passes, interval = interval_minutes * h / 60,
-                          perilune_gap = perilune_gap_hours * h)
+                          perilune_gap = perilune_gap_hours * h, cutoff = c)
 end
 
 """
@@ -356,19 +394,21 @@ function _nav_desaturation!(nav::FilterNavigation, tr::_Tracker, s, t)
     return nothing
 end
 
-function _nav_plan!(nav::FilterNavigation, tr::_Tracker, s, t)
+function _nav_plan!(nav::FilterNavigation, tr::_Tracker, s, t, burns)
     trk = nav.tracking
     ref = s.ref
     sys = ref.system
     T = ref.period
     empty!(tr.times); empty!(tr.station); empty!(tr.newpass)
     tr.next = 1
+    cut(τ) = any(tb -> tb - trk.cutoff <= τ < tb, burns)
     for p in trk.passes
-        p[2] <= 0.9T || throw(ArgumentError("tracking passes must end before 0.9 of the period"))
+        p[2] <= T || throw(ArgumentError("tracking passes must end within one period"))
         n = ceil(Int, (p[2] - p[1]) / trk.interval - 1e-9)       # samples in [start, end)
-        τs = [τ for τ in (t + p[1] + j * trk.interval for j in 0:n-1) if abs(τ - (t + T / 2)) >= trk.perilune_gap]
+        τs = [τ for τ in (t + p[1] + j * trk.interval for j in 0:n-1)
+              if abs(τ - (t + T / 2)) >= trk.perilune_gap && !cut(τ)]
         isempty(τs) && continue
-        # visibility on the reference orbit, at the phase since the maneuver
+        # visibility on the reference orbit, at the phase since the apolune crossing
         seen = [[elevation(station_state(st, tr.θ0, τ; sys)[1], state_at(ref, τ - t); sys) >= trk.mask
                  for τ in τs] for st in trk.stations]
         run(k, i) = (n = 0; while i + n <= length(τs) && seen[k][i+n]; n += 1; end; n)

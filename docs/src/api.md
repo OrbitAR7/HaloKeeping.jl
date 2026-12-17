@@ -48,6 +48,7 @@ jacobi_constant(::ReferenceOrbit)
 moon_distance
 perilune_radius
 apolune_radius
+true_anomaly
 ```
 
 ## Execution errors and disturbances
@@ -88,6 +89,8 @@ command
 NoControl
 xz_crossing
 XAxisCrossing
+perilune_horizon
+xaxis_for_phase
 same_orbit
 nearest_epoch
 FloquetMode
@@ -135,6 +138,7 @@ expected_norm
 lincov_recursion
 lincov
 lincov_samples
+burn_map
 linear_loop_samples
 desaturation_cov
 srp_error_response

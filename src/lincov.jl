@@ -3,11 +3,14 @@
 # =============================================================================
 #
 # Units and frame: nondimensional Earth-Moon CR3BP, rotating frame, except the
-# annual ΔV, which is in m/s per year (named *_mps). One maneuver per revolution
-# at apolune, as in the Monte Carlo harness. Dispersions are deviations from the
-# reference at the apolune crossing of the xz-plane; the map from one crossing to
-# the next is the monodromy matrix followed by the projection onto the crossing
-# plane, the linearization of the event-based timing that `run_trial` uses.
+# annual ΔV, which is in m/s per year (named *_mps). Maneuvers at a fixed phase
+# after the apolune crossing, every `cadence` revolutions, as in the Monte Carlo
+# harness. For maneuvers at apolune, dispersions are deviations from the
+# reference at the apolune crossing of the xz-plane, and the map from one
+# crossing to the next is the monodromy matrix followed by the projection onto
+# the crossing plane, the linearization of the event-based timing that
+# `run_trial` uses. Elsewhere, they are deviations at the maneuver epoch, a fixed
+# time after the crossing (`burn_map`).
 
 """
     section_projection(ref, t = 0.0) -> SMatrix{6,6}
@@ -250,25 +253,135 @@ function srp_error_response(m::SRPModel, ref::ReferenceOrbit, revs::Integer)
 end
 
 """
+    burn_map(ref, phase; cadence = 1, desaturation = nothing, process_noise = nothing)
+        -> (; M, Q, G_first, Q_first)
+
+The linearized map of the dispersion from one maneuver to the next, for
+maneuvers `phase` periods after the spacecraft's apolune crossing, every
+`cadence` revolutions. Dispersions are deviations from the reference at the
+maneuver epoch, a fixed time `φT` after the crossing, as `run_trial` times them.
+Over one revolution the deviation goes from the maneuver to the next crossing
+(`Φ(T, φT)`), is projected onto the crossing plane (`Π₀`,
+[`section_projection`](@ref) at apolune), and goes on to the next maneuver
+(`Φ(φT, 0)`):
+
+    M₁ = Φ(φT, 0) Π₀ Φ(T, φT),   M = M₁ⁿ,   n = cadence.
+
+`Q` is the covariance that `n` revolutions of desaturation impulses and white
+process acceleration add, at the next maneuver: `Q₁` sums each impulse mapped
+from its epoch (`Φ(φT, 0) Π₀ Φ(T, pT) B` for one after the maneuver, `Φ(φT, pT) B`
+for one before the next), with the model's last phase moved with the maneuver
+as in `run_trial`, and `Q = Σₖ M₁ᵏ Q₁ M₁ᵏᵀ`, `k = 0 … n − 1`. `G_first = Φ(φT, 0)`
+and `Q_first` take the insertion dispersion at the reference's apolune to the
+first maneuver, with the impulses and process noise before it. At phase 0 with
+cadence 1, `M = Π₀ Φ(T, 0)`: the crossing-to-crossing map of [`lincov`](@ref).
+Nondimensional.
+"""
+function burn_map(ref::ReferenceOrbit, phase::Real; cadence::Integer = 1,
+                  desaturation::Union{Nothing,DesaturationModel} = nothing,
+                  process_noise::Union{Nothing,ProcessNoise} = nothing)
+    0 <= phase < 1 || throw(ArgumentError("phase must lie in [0, 1)"))
+    cadence >= 1 || throw(ArgumentError("cadence must be at least 1"))
+    T = ref.period
+    sys = ref.system
+    tb = phase * T
+    Id = SMatrix{6,6,Float64,36}(I)
+    Π0 = section_projection(ref, 0.0)
+    Φa = phase == 0 ? Id : stm_between(ref, 0.0, tb)        # crossing → maneuver
+    Φb = stm_between(ref, tb, T)                             # maneuver → next crossing
+    L = Φa * Π0
+    M1 = L * Φb
+    Q1 = zero(SMatrix{6,6,Float64,36})
+    Qf = zero(SMatrix{6,6,Float64,36})
+    if desaturation !== nothing
+        for p in _shifted_phases(desaturation, phase)
+            if p >= phase
+                G = L * stm_between(ref, p * T, T) * B_VEL
+                Q1 += desaturation.σ^2 * (G * G')
+            else
+                G = stm_between(ref, p * T, tb) * B_VEL
+                Q1 += desaturation.σ^2 * (G * G')
+                Qf += desaturation.σ^2 * (G * G')
+            end
+        end
+    end
+    if process_noise !== nothing
+        Qa = process_noise_cov(process_noise, state_at(ref, tb), T - tb; sys)
+        Q1 += L * Qa * L'
+        if phase > 0
+            Qb = process_noise_cov(process_noise, state_at(ref, 0.0), tb; sys)
+            Q1 += Qb
+            Qf += Qb
+        end
+    end
+    M = Id
+    Q = zero(SMatrix{6,6,Float64,36})
+    for _ in 1:cadence
+        Q = M1 * Q * M1' + Q1
+        M = M1 * M
+    end
+    sym(A) = (A + A') / 2
+    return (; M, Q = sym(Q), G_first = Φa, Q_first = sym(Qf))
+end
+
+# Navigation covariance of an injected error
+_nav_cov(n::InjectedNavigation) = _diag6(n.σ_r, n.σ_v)
+_nav_cov(n::InjectedCovariance) = n.L * n.L'
+
+# The recursion's inputs for a setup: gain, maps, noise, navigation and initial
+# covariances, number of maneuvers, time flown and the SRP bias input.
+function _linear_model(s::MonteCarloSetup, process_noise, desaturation, srp_error, nav, insertion)
+    ref = s.ref
+    sys = ref.system
+    T = ref.period
+    R = nav === nothing ? _nav_cov(s.navigation) : nav
+    P0 = insertion === nothing ? _diag6(s.insertion.σ_r, s.insertion.σ_v) : insertion
+    years = s.revs * T * time_unit(sys) / (SECONDS_PER_DAY * 365.25)
+    if s.phase == 0 && s.cadence == 1
+        K = linear_gain(s.controller, ref)
+        M = monodromy(ref)
+        Π = section_projection(ref)
+        Q = process_noise === nothing ? zeros(6, 6) : process_noise_cov(process_noise, state_at(ref, 0.0), T; sys)
+        desaturation === nothing || (Q = Q + desaturation_cov(desaturation, ref))
+        return (; K, M, Π, Q, R, P0, n = s.revs, years, bias = _srp_bias(srp_error, ref, s.revs))
+    end
+    srp_error === nothing || throw(ArgumentError("the SRP error input is only modelled for maneuvers at apolune every revolution"))
+    _check_phase(s.controller, s.phase)
+    K = linear_gain(s.controller, ref; t = s.phase * T)
+    bm = burn_map(ref, s.phase; cadence = s.cadence, desaturation, process_noise)
+    P1 = bm.G_first * SMatrix{6,6,Float64,36}(P0) * bm.G_first' + bm.Q_first
+    return (; K, M = bm.M, Π = SMatrix{6,6,Float64,36}(I), Q = bm.Q, R, P0 = (P1 + P1') / 2,
+            n = cld(s.revs, s.cadence), years, bias = nothing)
+end
+
+"""
     lincov(setup; process_noise = nothing, desaturation = nothing, srp_error = nothing,
            nav = nothing, insertion = nothing) -> NamedTuple
 
 Linear covariance analysis of a [`MonteCarloSetup`](@ref): its controller's
 [`linear_gain`](@ref), navigation error and mode, insertion error, execution
-model and number of revolutions, about the reference at apolune. Not
-represented: the minimum-maneuver threshold, the fallback horizons, SRP (unless
-given as `process_noise`, a [`ProcessNoise`](@ref) applied over each
+model, number of revolutions, maneuver phase and cadence, about the reference.
+Not represented: the minimum-maneuver threshold, the fallback horizons, SRP
+(unless given as `process_noise`, a [`ProcessNoise`](@ref) applied over each
 revolution, as Davis et al. do in their linear analysis), desaturations (unless
 given as `desaturation`, a [`DesaturationModel`](@ref), through
-[`desaturation_cov`](@ref); the setup's own desaturations are not used, so
-earlier results stay as they were) and failures. `srp_error`, a `NamedTuple`
-`(; model, σ_cr, σ_area)` such as [`davis2017_srp`](@ref) returns, adds the
-error of the SRP acceleration as Monte Carlo draws it: a relative error `σ_cr`
-held over the run and `σ_area` redrawn each revolution (their product, a
-second-order term, is left out), through [`srp_error_response`](@ref) and the
-`bias` input of [`lincov_recursion`](@ref). The nominal SRP, which the targeter
-models, is not part of it. `nav` and `insertion` (6×6) override the setup's
-isotropic covariances, for budgets by source.
+[`desaturation_cov`](@ref) or [`burn_map`](@ref); the setup's own desaturations
+are not used, so earlier results stay as they were) and failures. `srp_error`,
+a `NamedTuple` `(; model, σ_cr, σ_area)` such as [`davis2017_srp`](@ref)
+returns, adds the error of the SRP acceleration as Monte Carlo draws it: a
+relative error `σ_cr` held over the run and `σ_area` redrawn each revolution
+(their product, a second-order term, is left out), through
+[`srp_error_response`](@ref) and the `bias` input of [`lincov_recursion`](@ref);
+only for maneuvers at apolune every revolution. The nominal SRP, which the
+targeter models, is not part of it. `nav` and `insertion` (6×6) override the
+setup's covariances (an [`InjectedNavigation`](@ref)'s isotropic one or an
+[`InjectedCovariance`](@ref)'s), for budgets by source.
+
+With maneuvers at apolune every revolution the recursion runs on the
+crossing-to-crossing map (monodromy and projection). Otherwise it runs on the
+maneuver-to-maneuver map of [`burn_map`](@ref), with the gain linearized at
+the maneuver epoch, the insertion dispersion carried to the first maneuver, and
+one step per maneuver (`cld(revs, cadence)` of them).
 
 Returns `(; P, P_after, U, expected_dv, mean_annual_dv_mps)`: the recursion of
 [`lincov_recursion`](@ref) and the mean annual ΔV, `Σ E|uₖ|` over the time of
@@ -277,21 +390,10 @@ Returns `(; P, P_after, U, expected_dv, mean_annual_dv_mps)`: the recursion of
 function lincov(s::MonteCarloSetup; process_noise::Union{Nothing,ProcessNoise} = nothing,
                 desaturation::Union{Nothing,DesaturationModel} = nothing, srp_error = nothing,
                 nav = nothing, insertion = nothing)
-    ref = s.ref
-    sys = ref.system
-    T = ref.period
-    K = linear_gain(s.controller, ref)
-    M = monodromy(ref)
-    Π = section_projection(ref)
-    Q = process_noise === nothing ? zeros(6, 6) : process_noise_cov(process_noise, state_at(ref, 0.0), T; sys)
-    desaturation === nothing || (Q = Q + desaturation_cov(desaturation, ref))
-    R = nav === nothing ? _diag6(s.navigation.σ_r, s.navigation.σ_v) : nav
-    P0 = insertion === nothing ? _diag6(s.insertion.σ_r, s.insertion.σ_v) : insertion
-    bias = _srp_bias(srp_error, ref, s.revs)
-    r = lincov_recursion(M, Π, K; nav = R, mode = s.navigation.mode, insertion = P0, Q,
-                         execution = s.execution, revs = s.revs, bias)
-    years = s.revs * T * time_unit(sys) / (SECONDS_PER_DAY * 365.25)
-    annual = sum(r.expected_dv) * velocity_unit(sys) * 1000 / years
+    m = _linear_model(s, process_noise, desaturation, srp_error, nav, insertion)
+    r = lincov_recursion(m.M, m.Π, m.K; nav = m.R, mode = s.navigation.mode, insertion = m.P0, Q = m.Q,
+                         execution = s.execution, revs = m.n, bias = m.bias)
+    annual = sum(r.expected_dv) * velocity_unit(s.ref.system) * 1000 / m.years
     return (; r..., mean_annual_dv_mps = annual)
 end
 
@@ -366,29 +468,19 @@ end
                    nav = nothing, insertion = nothing, rng = Xoshiro(0)) -> Vector{Float64}
 
 Annual ΔV (m/s per year) of `n` runs of the linearized loop: the same model as
-[`lincov`](@ref), with the same optional arguments, but sampled
-([`linear_loop_samples`](@ref)) instead of propagated as covariances.
-Execution errors are drawn from the execution model for each sampled command.
-Used for the 99th percentile, which the covariances alone do not give.
+[`lincov`](@ref), with the same optional arguments, maneuver phase and cadence,
+but sampled ([`linear_loop_samples`](@ref)) instead of propagated as
+covariances. Execution errors are drawn from the execution model for each
+sampled command. Used for the 99th percentile, which the covariances alone do
+not give.
 """
 function lincov_samples(s::MonteCarloSetup, n::Integer; process_noise::Union{Nothing,ProcessNoise} = nothing,
                         desaturation::Union{Nothing,DesaturationModel} = nothing, srp_error = nothing,
                         nav = nothing, insertion = nothing, rng::AbstractRNG = Xoshiro(0))
-    ref = s.ref
-    sys = ref.system
-    T = ref.period
-    K = linear_gain(s.controller, ref)
-    M = monodromy(ref)
-    Π = section_projection(ref)
-    Q = process_noise === nothing ? zeros(6, 6) :
-        Matrix(process_noise_cov(process_noise, state_at(ref, 0.0), T; sys))
-    desaturation === nothing || (Q = Q + desaturation_cov(desaturation, ref))
-    R = nav === nothing ? _diag6(s.navigation.σ_r, s.navigation.σ_v) : nav
-    P0 = insertion === nothing ? _diag6(s.insertion.σ_r, s.insertion.σ_v) : insertion
-    years = s.revs * T * time_unit(sys) / (SECONDS_PER_DAY * 365.25)
-    scale = velocity_unit(sys) * 1000 / years
-    tot = linear_loop_samples(M, Π, K, n; nav = R, insertion = P0, Q, execution = s.execution,
-                              mode = s.navigation.mode, revs = s.revs, rng, bias = _srp_bias(srp_error, ref, s.revs))
+    m = _linear_model(s, process_noise, desaturation, srp_error, nav, insertion)
+    scale = velocity_unit(s.ref.system) * 1000 / m.years
+    tot = linear_loop_samples(m.M, m.Π, m.K, n; nav = m.R, insertion = m.P0, Q = Matrix(m.Q), execution = s.execution,
+                              mode = s.navigation.mode, revs = m.n, rng, bias = m.bias)
     return tot .* scale
 end
 

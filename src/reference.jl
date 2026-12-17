@@ -251,3 +251,27 @@ Distance from the Moon's centre at apolune (the first patch point),
 nondimensional.
 """
 apolune_radius(r::ReferenceOrbit) = moon_distance(r.states[1], r.system)
+
+"""
+    true_anomaly(ref, t) -> Float64
+
+Osculating true anomaly (degrees, in `[0, 360)`) of the reference at time `t`,
+about the Moon: the state is moved to the Moon's centre and to inertial axes
+aligned with the rotating frame at that instant (`v + ẑ × r`), and the anomaly is
+measured from the eccentricity vector of the two-body orbit with the Moon's
+gravitational parameter (`μ` in these units). 0° at perilune and 180° at apolune
+for the NRHO. Used to state burn phases in the true anomaly that the
+literature uses.
+"""
+function true_anomaly(r::ReferenceOrbit, t::Real)
+    sys = r.system
+    μ = sys.μ
+    x = state_at(r, t)
+    p = SVector(x[1] - (1 - μ), x[2], x[3])
+    v = SVector(x[4] - p[2], x[5] + p[1], x[6])
+    ρ = norm(p)
+    e = ((dot(v, v) - μ / ρ) * p - dot(p, v) * v) / μ
+    ν = acos(clamp(dot(e, p) / (norm(e) * ρ), -1.0, 1.0))
+    d = rad2deg(dot(p, v) >= 0 ? ν : 2π - ν)
+    return d >= 360 ? d - 360 : d
+end

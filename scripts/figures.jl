@@ -275,9 +275,169 @@ function attribution_figure()
     save(joinpath(FIGS, "attribution.pdf"), fig)
 end
 
+# -----------------------------------------------------------------------------
+# Maneuver placement and cadence
+# -----------------------------------------------------------------------------
+
+# a number, or NaN for "—"; a value with an interval, or NaNs
+numval(s) = (v = tryparse(Float64, first(split(s))); v === nothing ? NaN : v)
+civals(s) = startswith(s, "—") ? (NaN, NaN, NaN) : ci(s)
+
+# break a line where consecutive phases are more than `gap` apart (the survey
+# leaves out the phases around perilune)
+function broken(xs, ys; gap = 0.1)
+    X, Y = Float64[], Float64[]
+    for i in eachindex(xs)
+        i > 1 && xs[i] - xs[i-1] > gap && (push!(X, NaN); push!(Y, NaN))
+        push!(X, xs[i]); push!(Y, ys[i])
+    end
+    return X, Y
+end
+logticks(vs) = (vs, [@sprintf("%g", v) for v in vs])
+
+# x ticks in burn phase, labelled with the reference's true anomaly there
+function phase_ticks(rows, phases)
+    ta = Dict(numval(r["φ"]) => numval(r["TA (°)"]) for r in rows)
+    return (phases, [@sprintf("%.2g\n%.0f°", φ, ta[φ]) for φ in phases])
+end
+
+function placement_map_figure()
+    mc = read_table("placement_monte_carlo.md", "| error set | φ")
+    fig = Figure(size = (1000, 440))
+    styles = Dict(1 => (BLUE, :solid, :circle), 2 => (VERMILION, :dash, :rect), 3 => (GREEN, :dot, :utriangle))
+    axes = Axis[]
+    for (j, set) in enumerate(("Davis 2017 low", "Gateway baseline"))
+        rows = read_table("placement_linear.md", "| φ | TA (°)"; after = "**$set.**")
+        φs = [numval(r["φ"]) for r in rows]
+        cols = ("x-axis, every revolution", "every 2", "every 3")
+        lin = [[numval(r[c]) for r in rows] for c in cols]
+        m = minimum(filter(isfinite, reduce(vcat, lin)))
+        ax = Axis(fig[1, j]; yscale = log10, xlabel = "burn phase after apolune (fraction of the period)\nand true anomaly",
+                  ylabel = j == 1 ? "annual ΔV (m/s per year)" : "",
+                  xticks = phase_ticks(rows, [0.0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]),
+                  yticks = logticks([0.3, 0.4, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0]),
+                  title = set == "Davis 2017 low" ? "Davis et al. 2017 low navigation error" :
+                          "Gateway baseline (Davis et al. 2022)")
+        vlines!(ax, [0.5]; color = :gray60, linestyle = :dot)
+        for (c, vals) in enumerate(lin)
+            col, ls, mk = styles[c]
+            lines!(ax, φs, vals; color = col, linestyle = ls,
+                   label = c == 1 ? "linear, every revolution" : "linear, every $c revolutions")
+        end
+        fl = [numval(r["Floquet mode, every revolution"]) for r in rows]
+        lines!(ax, φs, fl; color = :gray50, linestyle = :dashdot, label = "linear, Floquet mode, every revolution")
+        for r in filter(r -> r["error set"] == set, mc)
+            c = parse(Int, split(r["cadence"])[2])
+            v, lo, hi = civals(r["mean [95% CI]"])
+            isfinite(v) || continue
+            col, _, mk = styles[c]
+            φ = numval(r["φ"])
+            rangebars!(ax, [φ], [lo], [hi]; color = col, whiskerwidth = 6)
+            scatter!(ax, [φ], [v]; color = col, marker = mk, markersize = 10, strokecolor = BLACK, strokewidth = 0.8)
+        end
+        scatter!(ax, [NaN], [NaN]; color = :gray70, marker = :circle, strokecolor = BLACK, strokewidth = 0.8,
+                 label = "Monte Carlo, 1000 trials (colour: cadence)")
+        ylims!(ax, 0.8m, 12m)
+        xlims!(ax, -0.02, 0.97)
+        push!(axes, ax)
+    end
+    Legend(fig[2, 1:2], axes[1]; framevisible = false, labelsize = 11, orientation = :horizontal, nbanks = 2)
+    Label(fig[0, 1:2], "x-axis crossing: annual ΔV against where and how often the maneuver is made"; font = :bold)
+    save(joinpath(FIGS, "placement_map.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "placement_map.pdf"), fig)
+end
+
+function placement_filter_figure()
+    mc = read_table("placement_filter.md", "| φ | TA (°) | EKF failed")
+    lin = read_table("placement_filter.md", "| φ | TA (°) | constant")
+    nav = read_table("placement_navigation.md", "| tracking | φ")
+    fig = Figure(size = (900, 700))
+    ticks = phase_ticks(mc, [0.0, 0.2, 0.35, 0.45, 0.55, 0.65, 0.8])
+    ax = Axis(fig[1, 1]; yscale = log10, ylabel = "annual ΔV (m/s per year)", xticks = ticks,
+              yticks = logticks([0.5, 0.6, 0.7, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0]),
+              title = "Gateway errors: filter in the loop against injected knowledge error")
+    φl = [numval(r["φ"]) for r in lin]
+    lines!(ax, broken(φl, [numval(r["matched, continuous 24 h"]) for r in lin])...; color = GREEN,
+           label = "linear, filter's covariance at that phase")
+    lines!(ax, broken(φl, [numval(r["constant"]) for r in lin])...; color = ORANGE, linestyle = :dash,
+           label = "linear, filter's apolune covariance at every phase")
+    lines!(ax, broken(φl, [numval(r["Davis 2022 injected"]) for r in lin])...; color = BLACK, linestyle = :dot,
+           label = "linear, Davis et al. 2022 injected")
+    series = (("EKF mean [95% CI]", BLUE, :circle, -0.012, "EKF in the loop, continuous tracking, 24 h cutoff"),
+              ("matched mean [95% CI]", GREEN, :rect, -0.004, "injected, filter's covariance at that phase"),
+              ("constant mean [95% CI]", ORANGE, :diamond, 0.004, "injected, filter's apolune covariance"),
+              ("Davis 2022 injected mean [95% CI]", BLACK, :star5, 0.012, "injected, Davis et al. 2022"))
+    for (col, colour, mk, dx, lab) in series
+        for (i, r) in enumerate(mc)
+            v, lo, hi = civals(r[col])
+            isfinite(v) || continue
+            φ = numval(r["φ"]) + dx
+            rangebars!(ax, [φ], [lo], [hi]; color = colour, whiskerwidth = 5)
+            scatter!(ax, [φ], [v]; color = colour, marker = mk, markersize = 10, label = i == 1 ? lab : nothing)
+        end
+    end
+    vlines!(ax, [0.5]; color = :gray60, linestyle = :dot)
+    xlims!(ax, -0.03, 0.88)
+    Legend(fig[1, 2], ax; framevisible = false, labelsize = 10)
+    ax2 = Axis(fig[2, 1]; xlabel = "burn phase after apolune (fraction of the period) and true anomaly",
+               ylabel = "EKF velocity 1σ at the burn (mm/s)", xticks = ticks, yscale = log10,
+               yticks = logticks([2.0, 3.0, 4.0, 5.0, 7.0, 10.0, 15.0, 20.0]),
+               title = "What the filter knows at the burn (survey, linear map input)")
+    for (k, (name, colour, mk)) in enumerate((("continuous, 24 h cutoff", BLUE, :circle),
+                                              ("continuous, 4 h cutoff", GREEN, :rect),
+                                              ("continuous, 24 h cutoff, none within 24 h of perilune", VERMILION, :utriangle),
+                                              ("three 8-hour passes, 24 h cutoff", PURPLE, :diamond)))
+        rows = filter(r -> r["tracking"] == name, nav)
+        scatterlines!(ax2, broken([numval(r["φ"]) for r in rows], [numval(r["velocity 1σ (mm/s)"]) for r in rows])...;
+                      color = colour, marker = mk, markersize = 7, label = name)
+    end
+    vlines!(ax2, [0.5]; color = :gray60, linestyle = :dot)
+    xlims!(ax2, -0.03, 0.88)
+    linkxaxes!(ax, ax2)
+    Legend(fig[2, 2], ax2; framevisible = false, labelsize = 10)
+    colsize!(fig.layout, 1, Relative(0.66))
+    save(joinpath(FIGS, "placement_filter.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "placement_filter.pdf"), fig)
+end
+
+function perilune_gap_figure()
+    rows = read_table("placement_tracking.md", "| tracking | φ")
+    lin = read_table("placement_filter.md", "| φ | TA (°) | constant")
+    fig = Figure(size = (820, 440))
+    ax = Axis(fig[1, 1]; xlabel = "burn phase after apolune (fraction of the period) and true anomaly",
+              ylabel = "annual ΔV / continuous tracking with a 24 h cutoff",
+              xticks = phase_ticks(lin, [0.0, 0.2, 0.35, 0.65, 0.8]),
+              title = "Tracking schedule and data cutoff, EKF in the loop, Gateway errors")
+    hlines!(ax, [1.0]; color = :gray40, linestyle = :dash)
+    φl = [numval(r["φ"]) for r in lin]
+    base = [numval(r["matched, continuous 24 h"]) for r in lin]
+    variants = (("continuous, 4 h cutoff", "matched, continuous 4 h", GREEN, :rect, -0.01),
+                ("continuous, no data within 24 h of perilune", "matched, perilune gap", VERMILION, :utriangle, 0.0),
+                ("three 8-hour passes", "matched, three passes", PURPLE, :diamond, 0.01))
+    for (name, lcol, colour, mk, dx) in variants
+        lines!(ax, broken(φl, [numval(r[lcol]) for r in lin] ./ base)...; color = colour, linestyle = :dash)
+        sel = filter(r -> r["tracking"] == name, rows)
+        for (i, r) in enumerate(sel)
+            v, lo, hi = civals(r["mean / continuous 24 h [95% CI]"])
+            isfinite(v) || continue
+            φ = numval(r["φ"]) + dx
+            rangebars!(ax, [φ], [lo], [hi]; color = colour, whiskerwidth = 6)
+            scatter!(ax, [φ], [v]; color = colour, marker = mk, markersize = 11, label = i == 1 ? name : nothing)
+        end
+    end
+    lines!(ax, [NaN], [NaN]; color = :gray40, linestyle = :dash, label = "linear, filter's covariance (survey)")
+    xlims!(ax, -0.03, 0.88)
+    axislegend(ax; position = :lt, framevisible = false, labelsize = 11)
+    save(joinpath(FIGS, "perilune_gap.png"), fig; px_per_unit = 2)
+    save(joinpath(FIGS, "perilune_gap.pdf"), fig)
+end
+
 controller_figure()
 lincov_size_figure()
 along_orbit_figure()
 filter_figure()
 attribution_figure()
+placement_map_figure()
+placement_filter_figure()
+perilune_gap_figure()
 @info "figures written" dir = FIGS files = readdir(FIGS)

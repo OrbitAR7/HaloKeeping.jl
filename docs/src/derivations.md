@@ -572,6 +572,87 @@ not.
 fallback horizons and the orbit check, the nominal SRP, and everything that
 grows with the size of the dispersion.
 
+## Maneuver placement and cadence
+
+The earlier studies maneuver at apolune every revolution. `MonteCarloSetup`'s
+`phase` ``\varphi`` and `cadence` ``n`` move the maneuver to ``\varphi T`` after the
+spacecraft's own apolune crossing and make it every ``n``-th revolution. With
+``\varphi = 0`` and ``n = 1`` the trial is the apolune loop above, sample for
+sample: twelve trials (injected truth and knowledge errors with SRP and
+desaturations, and the EKF under three tracking schedules) were pinned before
+the change and are reproduced bit for bit.
+
+**Timing.** The trial still runs revolution by revolution from one apolune
+crossing ``t_a`` to the next. The maneuver is at the fixed time ``t_a +
+\varphi T``, not at a plane crossing, so its dispersion is the deviation from
+the reference at that time. Davis et al. (2022) give the place of the burn as a
+true anomaly; `true_anomaly` gives the reference's osculating true anomaly
+about the Moon, from the state moved to the Moon's centre and to inertial axes
+(``\mathbf{v} + \hat{\mathbf{z}}\times\mathbf{r}``) with the Moon's
+gravitational parameter ``\mu``. It is 180° at apolune and 0° at perilune, and
+it changes slowly near apolune: a quarter period on, it is within 20° of 180°.
+
+**Targeting horizon.** From ``\varphi`` the next perilune crossing is
+``(\tfrac12 - \varphi)T`` away for ``\varphi \le \tfrac12`` and ``(\tfrac32 -
+\varphi)T`` after perilune. x-axis crossing control targets the one six
+revolutions later: ``h = 6.5 - \varphi`` or ``7.5 - \varphi``
+(`perilune_horizon`), with fallbacks two, four and six revolutions shorter
+(`xaxis_for_phase`). The orbit check that rejects spurious roots then expects
+its first crossing at ``(hT \bmod T/2)`` rather than ``T/2``, and the target on
+the perilune side. A targeter whose horizon does not land on a perilune
+crossing from the given phase is refused.
+
+**Desaturations.** The three impulses around perilune stay at 0.48, 0.50 and
+0.52 of the period after the crossing. The one Davis et al. place "near apolune
+prior to OM burns" keeps its lead of 0.02 of a period on the maneuver: it moves
+to ``\varphi - 0.02`` (mod 1). All four are applied every revolution, with or
+without a maneuver.
+
+**Tracking.** Passes are timed from the apolune crossing, with two exclusions: no
+samples within the data cutoff (24 h, as in Newman and Davis) before a planned
+maneuver, and optionally none within a gap around perilune. The three-pass
+schedule keeps its two passes around perilune and puts the third in the eight
+hours before the cutoff. Continuous tracking runs all revolution apart from the
+cutoff. Maneuver epochs for the cutoff are the nominal ones, ``\varphi T`` after
+this crossing and the next. Samples between 0.9 of a period and the crossing
+are processed with the desaturations due there.
+
+**Linear map from one maneuver to the next.** With the dispersion taken at the
+maneuver epoch, one revolution maps it to the next crossing, projects it onto
+the crossing plane, and carries it on to the next maneuver:
+
+```math
+M_1 = \Phi(\varphi T, 0)\,\Pi_0\,\Phi(T, \varphi T), \qquad M = M_1^{\,n}.
+```
+
+An impulse at phase ``p`` adds ``\Phi(\varphi T, 0)\Pi_0\Phi(T, pT)B\mathbf{d}`` if it
+comes after the maneuver and ``\Phi(\varphi T, pT)B\mathbf{d}`` if before the next,
+so one revolution of them adds ``Q_1``, and ``n`` revolutions ``Q = \sum_{k=0}^{n-1}
+M_1^k Q_1 M_1^{k\mathsf{T}}``. The recursion of the previous section then runs with
+``\Pi = I``, this ``M`` and ``Q``, the gain linearized at ``\varphi T``, one step per
+maneuver, and the insertion dispersion carried to the first maneuver by
+``\Phi(\varphi T, 0)``. At ``\varphi = 0``, ``M_1 = \Pi_0\Phi(T, 0)``, the
+crossing-to-crossing map. ``M_1`` agrees with central differences of the
+nonlinear flow (to the crossing, then ``\varphi T`` on) to 4e-8 at ``\varphi = 0.3``.
+The SRP bias input is not carried over; the placement study has no SRP.
+
+**Near perilune** the x-velocity at the target crossing becomes nearly
+insensitive to an impulse: ``|\mathbf{g}_u|`` is small, so the minimum-norm
+correction ``K = \mathbf{g}_u\mathbf{g}^\mathsf{T}/|\mathbf{g}_u|^2`` is large.
+For a maneuver at perilune itself, a deviation of 0.4 km asks for 16 mm/s, and
+the Monte Carlo loop fails in targeting. This is a property of a vx-only
+targeter: Davis et al. (2022) also target the perilune time.
+
+**Filter covariance by phase.** To run the linear map with the filter's
+knowledge, a short survey (100 trials of 12 revolutions per phase and tracking
+schedule) gives the EKF's average covariance at the maneuver, over maneuvers 3
+to 12. It enters the recursion as a knowledge error of that covariance
+("matched"); the covariance at apolune held at every phase is the "constant"
+case. Matched against constant separates "knowledge is worse at this phase"
+from "this phase amplifies the same error"; the filter against matched
+injection is the effect of the filter's errors being correlated between
+maneuvers.
+
 ## Sensitivity analysis
 
 **Sobol indices.** For a model ``f`` of independent inputs ``x_1, \dots, x_d``,

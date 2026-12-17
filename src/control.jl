@@ -125,7 +125,9 @@ an impulse to make the rotating-frame x-velocity at the spacecraft's own
 xz-plane crossing `horizon` reference periods later equal to the reference's
 value at perilune. With maneuvers at apolune, a horizon of `k + 0.5`
 revolutions lands on a perilune crossing; the crossing is found on the
-spacecraft's trajectory, so drift along the orbit does not matter.
+spacecraft's trajectory, so drift along the orbit does not matter. For
+maneuvers elsewhere on the orbit, [`xaxis_for_phase`](@ref) shifts the horizon
+and fallbacks so that they still land on perilune crossings.
 If the corrector does not converge, the horizon is shortened to each of
 `fallbacks` in turn; if all fail, an error is thrown.
 
@@ -147,7 +149,7 @@ orbit. A converged solution is therefore accepted only if the trajectory it
 predicts stays on an orbit like the reference up to the target
 ([`same_orbit`](@ref)): the plane crossings alternate between the apolune and
 perilune sides, each within `period_tol` (a fraction, default 0.1) of half a
-reference period after the last, and the target is the last of them. A root
+reference period of where it is expected, and the target is the last of them. A root
 that fails this counts as a failed solve at that horizon. Spurious roots seen
 in Monte Carlo runs gave a first revolution of about 1.27 periods; legitimate
 corrections, even at Davis et al.'s high navigation error, change it by a few
@@ -186,7 +188,7 @@ function _xaxis_solve(c::XAxisCrossing, ref::ReferenceOrbit, t, x, h)
         r = xc[4] - vx_ref
         if abs(r) < c.tol
             norm(u) <= c.max_dv || return nothing
-            return same_orbit(c, ref, t, x1, τ) ? u : nothing
+            return same_orbit(c, ref, t, x1, τ; first = _first_crossing(τ0, ref.period)) ? u : nothing
         end
         f = cr3bp_eom(xs, sys.μ)
         g = SVector{3}(ntuple(j -> Φ[4, 3+j] - f[4] * Φ[2, 3+j] / xs[5], Val(3)))
@@ -197,39 +199,93 @@ function _xaxis_solve(c::XAxisCrossing, ref::ReferenceOrbit, t, x, h)
 end
 
 """
-    same_orbit(controller::XAxisCrossing, ref, t, x, τ_target) -> Bool
+    same_orbit(controller::XAxisCrossing, ref, t, x, τ_target; first = T/2) -> Bool
 
 Whether the trajectory from `x` at absolute time `t` (with the targeter's own
 force model) behaves like the reference up to the crossing at elapsed time
-`τ_target`: its xz-plane crossings alternate between the apolune side and the
-perilune side (split at the mean of the reference's apolune and perilune
-distances from the Moon), each `T/2 (1 ± period_tol)` after the previous one,
-and the last of them is the target. Used to reject spurious targeting roots;
-see [`XAxisCrossing`](@ref).
+`τ_target`, a perilune crossing: its xz-plane crossings alternate between the
+apolune side and the perilune side (split at the mean of the reference's
+apolune and perilune distances from the Moon), ending on the perilune side with
+the target. The first is expected `first` after `t` (half a period for a
+maneuver on the plane, as at apolune; `(hT mod T/2)` for a nominal horizon `h`
+otherwise), the rest `T/2` after the previous one, each within
+`period_tol T/2` of that. Used to reject spurious
+targeting roots; see [`XAxisCrossing`](@ref).
 """
-function same_orbit(c::XAxisCrossing, ref::ReferenceOrbit, t::Real, x::AbstractVector, τ_target::Real)
+function same_orbit(c::XAxisCrossing, ref::ReferenceOrbit, t::Real, x::AbstractVector, τ_target::Real;
+                    first::Real = ref.period / 2)
     sys = ref.system
     T = ref.period
     accel = _accel(c)
     split = (apolune_radius(ref) + perilune_radius(ref)) / 2
-    side(y) = moon_distance(y, sys) > split
-    n = round(Int, 2τ_target / T)
+    perilune_side(y) = moon_distance(y, sys) <= split
+    τ1 = float(first)
+    n = round(Int, 2 * (τ_target - τ1) / T) + 1
     n >= 1 || return false
     xk = SVector{6,Float64}(x)
-    s0 = side(xk)
     τ = 0.0
     for k in 1:n
+        expected = k == 1 ? τ1 : T / 2
         xc, dτ = try
-            xz_crossing(xk, T / 2; sys, accel, t0 = t + τ, window = T / 4)
+            xz_crossing(xk, expected; sys, accel, t0 = t + τ, window = T / 4)
         catch err
             err isa ErrorException || rethrow()
             return false
         end
-        abs(dτ - T / 2) <= c.period_tol * T / 2 || return false
-        side(xc) == (isodd(k) ? !s0 : s0) || return false
+        abs(dτ - expected) <= c.period_tol * T / 2 || return false
+        perilune_side(xc) == iseven(n - k) || return false
         xk, τ = xc, τ + dτ
     end
     return abs(τ - τ_target) < 1e-6 * T
+end
+
+# Elapsed time to the first plane crossing on the reference from a maneuver
+# whose nominal horizon τ_h lands on a crossing: τ_h mod T/2, or T/2 when that
+# is zero (the maneuver is itself on the plane).
+function _first_crossing(τ_h, T)
+    r = mod(τ_h, T / 2)
+    return r < 1e-9 * T || T / 2 - r < 1e-9 * T ? T / 2 : r
+end
+
+"""
+    perilune_horizon(phase; revolutions = 6) -> Float64
+
+The x-axis crossing horizon, in reference periods, from a maneuver at `phase`
+(fraction of the period after apolune, in `[0, 1)`) to the perilune crossing
+`revolutions` whole periods after the next one: `revolutions + 0.5 − phase`
+up to perilune (`phase ≤ 0.5`) and `revolutions + 1.5 − phase` after it. At
+apolune this is the usual `k + 0.5`.
+"""
+function perilune_horizon(phase::Real; revolutions::Integer = 6)
+    0 <= phase < 1 || throw(ArgumentError("phase must lie in [0, 1)"))
+    return phase <= 0.5 ? revolutions + 0.5 - phase : revolutions + 1.5 - phase
+end
+
+"""
+    xaxis_for_phase(phase; revolutions = 6, kwargs...) -> XAxisCrossing
+
+[`XAxisCrossing`](@ref) for maneuvers at `phase` after apolune: horizon
+[`perilune_horizon`](@ref)`(phase; revolutions)` and fallbacks two, four and six
+revolutions shorter (those under a quarter period are dropped). Other keywords
+go to `XAxisCrossing`. At phase 0 this is `XAxisCrossing()` with its default
+horizon 6.5 and fallbacks (4.5, 2.5, 0.5).
+"""
+function xaxis_for_phase(phase::Real; revolutions::Integer = 6, kwargs...)
+    h = perilune_horizon(phase; revolutions)
+    fb = Tuple(f for f in (h - 2, h - 4, h - 6) if f >= 0.25)
+    return XAxisCrossing(; horizon = h, fallbacks = fb, kwargs...)
+end
+
+# Whether a controller's timing suits maneuvers at `phase`: an x-axis crossing
+# targeter's horizons must land on perilune crossings.
+_check_phase(::Controller, phase) = nothing
+function _check_phase(c::XAxisCrossing, phase)
+    for h in (c.horizon, c.fallbacks...)
+        r = mod(phase + h, 1.0)
+        abs(r - 0.5) < 1e-9 ||
+            throw(ArgumentError("x-axis crossing horizon $h does not reach a perilune crossing from phase $phase; see xaxis_for_phase"))
+    end
+    return nothing
 end
 
 function command(c::XAxisCrossing, ref::ReferenceOrbit, t::Real, x::AbstractVector)

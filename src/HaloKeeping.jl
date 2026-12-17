@@ -45,7 +45,7 @@ export PROPAGATION_TOL, propagate, propagate_stm
 export ReferenceOrbit, multiple_shooting, reference_orbit
 export state_at, stm_between, stm_at, monodromy, monodromy_at
 export floquet_multipliers, reciprocal_pairs, stability_index, jacobi_constant
-export moon_distance, perilune_radius, apolune_radius
+export moon_distance, perilune_radius, apolune_radius, true_anomaly
 export SOLAR_IRRADIANCE_1AU, SPEED_OF_LIGHT, SOLAR_PRESSURE_1AU
 export GatesModel, gates_covariance, execution_error, execute
 export RandomDirectionError, execution_covariance
@@ -54,13 +54,13 @@ export sun_direction, SRPModel, srp_acceleration, sample_srp, davis2017_srp
 export DesaturationModel, desaturation_times, desaturation_impulse, davis2022_desaturations
 export ProcessNoise, sample_process_acceleration, process_noise_cov, davis2017_srp_process_noise
 export B_VEL, Controller, NoControl, command, xz_crossing, same_orbit
-export XAxisCrossing, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
+export XAxisCrossing, perilune_horizon, xaxis_for_phase, FloquetMode, nearest_epoch, unstable_mode, LinearQuadratic, closed_loop_matrix
 export OrbitTable, orbit_distance, simulate_noise_free
 export Navigation, InjectedNavigation, InjectedCovariance, davis2017_navigation, MonteCarloSetup, run_trial, run_monte_carlo, summarize
 export EARTH_ROTATION_RATE, EARTH_RADIUS_KM, DSN_COMPLEXES, GroundTracking, newman_davis_tracking
 export station_state, elevation, range_and_rate, FilterNavigation
 export section_projection, linear_gain, expected_norm, lincov_recursion, lincov, lincov_samples
-export desaturation_cov, srp_error_response, linear_loop_samples
+export desaturation_cov, srp_error_response, linear_loop_samples, burn_map
 export second_order_moments, reference_tensors
 export saltelli_design, sobol_indices, pce_sobol, ishigami, ishigami_indices
 

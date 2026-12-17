@@ -76,8 +76,9 @@ import EstimationToolkit as ET
         @test trk.passes[2][1] ≈ T / 2 + 24h          # starts 24 h after perilune
         @test trk.passes[3][2] ≈ T - 24h              # data cutoff 24 h before the maneuver
         @test trk.σ_range_m == 1.0 && trk.σ_rate_mm_s == 0.1 && trk.σ_bias_m == 7.5
+        @test trk.cutoff ≈ 24h
         c = newman_davis_tracking(T; schedule = :continuous)
-        @test only(c.passes) ≈ SVector(0.0, T - 24h)
+        @test only(c.passes) ≈ SVector(0.0, T) && c.cutoff ≈ 24h
         @test_throws ArgumentError newman_davis_tracking(T; schedule = :other)
         @test_throws ArgumentError FilterNavigation(trk; filter = :other)
     end

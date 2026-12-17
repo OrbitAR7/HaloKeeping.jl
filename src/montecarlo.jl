@@ -93,7 +93,7 @@ end
     MonteCarloSetup(; ref, controller, navigation, execution = nothing,
                     srp = nothing, σ_cr = 0.0, σ_area = 0.0, area_per_maneuver = true,
                     desaturation = nothing, insertion = navigation,
-                    threshold = 0.0, revs = 50, phase = 0.0,
+                    threshold = 0.0, revs = 50, phase = 0.0, cadence = 1,
                     escape_distance = from_km(50_000.0, ref.system))
 
 One configuration of the closed loop:
@@ -112,8 +112,13 @@ One configuration of the closed loop:
   error's size, as in Davis et al. Table 1; required with a filter, whose initial
   covariance it also sets).
 - `threshold`: commands below it are skipped.
-- `revs`: number of revolutions (one maneuver each, at the spacecraft's apolune).
-- `phase`: kept for later placement studies; [`run_trial`](@ref) maneuvers at apolune.
+- `revs`: number of revolutions, each from one of the spacecraft's apolune
+  crossings to the next.
+- `phase`: when the maneuvers are made, as a fraction of the reference period
+  after the spacecraft's apolune crossing, in `[0, 0.9)` (0: at apolune). An
+  [`XAxisCrossing`](@ref) controller must target perilune crossings from there
+  ([`xaxis_for_phase`](@ref)).
+- `cadence`: one maneuver every `cadence` revolutions, in the first of them.
 - `escape_distance`: a trial fails if the distance from the reference orbit
   exceeds it.
 """
@@ -131,6 +136,7 @@ Base.@kwdef struct MonteCarloSetup{C<:Controller,E,N<:Navigation}
     threshold::Float64 = 0.0
     revs::Int = 50
     phase::Float64 = 0.0
+    cadence::Int = 1
     escape_distance::Float64 = from_km(50_000.0, ref.system)
 end
 
@@ -147,7 +153,7 @@ _execute(::Nothing, u, rng) = SVector{3,Float64}(u)
 # -----------------------------------------------------------------------------
 
 _nav_start(::Navigation, s, rng) = nothing
-_nav_plan!(::Navigation, st, s, t) = nothing
+_nav_plan!(::Navigation, st, s, t, burns) = nothing
 _nav_times(::Navigation, st, t1, t2) = Float64[]
 _nav_measure!(::Navigation, st, x, t, rng) = nothing
 _nav_desaturation!(::Navigation, st, s, t) = nothing
@@ -164,26 +170,38 @@ function _nav_knowledge!(nav::InjectedCovariance, st, x, t, rng)
     return nav.mode === :knowledge ? (x + e, x) : (x, x + e)
 end
 
-# Desaturation epochs of the revolution that began with the maneuver at t_m,
-# within [t1, t2): t_m + p T for each of the model's phases p. The phases are
-# counted from the spacecraft's own maneuver (its apolune crossing), not from the
-# reference's clock, because the spacecraft drifts along the orbit (by hours over
-# a year under x-axis crossing control) and the impulses are tied to orbit events
-# (Davis et al. 2022: "near apolune prior to OM burns", "centered around
-# perilune").
-function _desat_epochs(s, t_m, t1, t2)
+# Phases of the desaturation impulses after the apolune crossing. The model's
+# phases are those for maneuvers at apolune; its last phase is the impulse
+# "prior to OM burns" (0.98 in Davis et al. 2022's baseline) and keeps its time
+# before the maneuver when the maneuver moves, so it becomes p + phase (mod 1).
+# The others are tied to the orbit and stay. All are applied every revolution,
+# with or without a maneuver.
+_desat_phases(s) = _shifted_phases(s.desaturation, s.phase)
+function _shifted_phases(m::DesaturationModel, phase)
+    ps = m.phases
+    isempty(ps) && return ps
+    return vcat(ps[1:end-1], mod(ps[end] + phase, 1.0))
+end
+
+# Desaturation epochs of the revolution that began at the apolune crossing t_a,
+# within [t1, t2): t_a + p T for each phase p (_desat_phases). They are counted
+# from the spacecraft's own crossing, not from the reference's clock, because the
+# spacecraft drifts along the orbit (by hours over a year under x-axis crossing
+# control) and the impulses are tied to orbit events (Davis et al. 2022: "near
+# apolune prior to OM burns", "centered around perilune").
+function _desat_epochs(s, t_a, t1, t2)
     s.desaturation === nothing && return Float64[]
     T = s.ref.period
-    return sort!([t_m + p * T for p in s.desaturation.phases if t1 <= t_m + p * T < t2])
+    return sort!([t_a + p * T for p in _desat_phases(s) if t1 <= t_a + p * T < t2])
 end
 
 # Coast from tc to t_end through the desaturations (of the revolution that began
-# at t_m) and measurements in [tc, t_end), in time order. With `to_end`, finish
-# at t_end; otherwise stop at the last event. Returns (x, tc, number of
-# desaturations).
-function _coast(s, nav, st, x, tc, t_end, accel, rng; to_end::Bool, t_m::Real)
+# at the crossing t_a) and measurements in [tc, t_end), in time order. With
+# `to_end`, finish at t_end; otherwise stop at the last event. Returns (x, tc,
+# number of desaturations).
+function _coast(s, nav, st, x, tc, t_end, accel, rng; to_end::Bool, t_a::Real)
     sys = s.ref.system
-    desat = _desat_epochs(s, t_m, tc, t_end)
+    desat = _desat_epochs(s, t_a, tc, t_end)
     meas = _nav_times(nav, st, tc, t_end)
     events = sort!(vcat([(td, 1) for td in desat], [(tm, 2) for tm in meas]))
     for (te, kind) in events
@@ -207,31 +225,41 @@ _execute(m, u, rng) = execute(m, u, rng)
 """
     run_trial(setup, seed; table = OrbitTable(setup.ref)) -> NamedTuple
 
-One Monte Carlo trial with `Xoshiro(seed)`. Maneuvers happen at the spacecraft's
-own crossings of the xz-plane on the apolune side, as in Davis et al. (AAS
-17-269, p. 11: "propagate spacecraft to next apolune and repeat"), not on the
-reference's clock, because controllers that do not hold phase let the
-spacecraft drift along the orbit. Each revolution: navigation (an injected error
-or the filter's estimate), command, skip if below the threshold, execution
-error, then propagation under the truth SRP through any desaturation impulses
-and tracking measurements to the next apolune crossing (found within a quarter
-period of one reference period later). Desaturations are timed from each
-maneuver, at `t + pT` for the model's phases `p`, so they stay at the same
-point of the orbit as the spacecraft drifts along it; they are applied in
-contiguous windows from one maneuver to the next, so each scheduled impulse,
-including the one just before a burn, is applied once. `setup.phase` is not
-used here.
+One Monte Carlo trial with `Xoshiro(seed)`. The trial runs revolution by
+revolution, each from one of the spacecraft's own crossings of the xz-plane on
+the apolune side to the next, as in Davis et al. (AAS 17-269, p. 11: "propagate
+spacecraft to next apolune and repeat"), not on the reference's clock, because
+controllers that do not hold phase let the spacecraft drift along the orbit.
+The first revolution starts from the reference's apolune plus the insertion
+dispersion.
 
-Returns `(; seed, dv, total_dv, annual_dv_mps, failed, reason, revs_completed,
-max_distance, desaturations, knowledge_errors, knowledge_covariances,
-measurements)`:
-- `dv`: commanded impulse magnitudes per revolution (nondimensional; zero when
-  skipped);
-- `annual_dv_mps`: total commanded ΔV divided by the time flown, in m/s per
-  year of 365.25 days (Davis et al. "normalized by the total propagation time");
+In every `setup.cadence`-th revolution, starting with the first, a maneuver is
+made `setup.phase` reference periods after the crossing: navigation (an
+injected error or the filter's estimate), command, skip if below the threshold,
+execution error. Through the revolution the spacecraft is propagated under the
+truth SRP through the desaturation impulses (at fixed phases after the
+crossing; the one before the maneuver moves with it) and the tracking
+measurements, to the next apolune crossing (found within a quarter period of one
+reference period later). Events due before that crossing are applied first, so
+each is applied once.
+
+With `phase = 0` and `cadence = 1` this is the apolune-only loop of the earlier
+studies, sample for sample.
+
+Returns `(; seed, dv, burn_times, total_dv, annual_dv_mps, failed, reason,
+revs_completed, max_distance, desaturations, knowledge_errors,
+knowledge_covariances, measurements)`:
+- `dv`: commanded impulse magnitudes at each maneuver epoch reached
+  (nondimensional; zero when skipped), and `burn_times` their epochs;
+- `annual_dv_mps`: total commanded ΔV divided by the time flown (to the last
+  apolune crossing), in m/s per year of 365.25 days (Davis et al. "normalized by
+  the total propagation time");
 - `failed`, `reason`: `:none`, `:targeting` (the controller threw) or
-  `:escaped` (farther from the reference orbit than `escape_distance`, or the
-  next apolune crossing not found);
+  `:escaped` (farther from the reference orbit than `escape_distance`, checked
+  at mid-revolution and at each crossing, or the next apolune crossing not
+  found);
+- `revs_completed`: the number of maneuver epochs reached (one per revolution
+  with `cadence = 1`);
 - `desaturations`: number of desaturation impulses applied;
 - with a [`FilterNavigation`](@ref) only (empty otherwise): the filter's error
   (estimate minus truth) and covariance in position and velocity at each
@@ -242,6 +270,10 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
     ref = s.ref
     sys = ref.system
     T = ref.period
+    φ = s.phase
+    0 <= φ < 0.9 || throw(ArgumentError("phase must lie in [0, 0.9)"))
+    s.cadence >= 1 || throw(ArgumentError("cadence must be at least 1"))
+    _check_phase(s.controller, φ)
     rng = Xoshiro(seed)
     nav = s.navigation
     t = 0.0
@@ -250,37 +282,66 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
     f_area = 1 + s.σ_area * randn(rng)
     st = _nav_start(nav, s, rng)
     dv = Float64[]
+    tb = Float64[]
     reason = :none
     maxd = 0.0
     ndesat = 0
-    for _ in 1:s.revs
+    # navigation, command, threshold and execution at t; returns the state after
+    # the burn, or nothing if the controller failed
+    function burn(x, t)
         x̂, x = _nav_knowledge!(nav, st, x, t, rng)
         u = try
             command(s.controller, ref, t, x̂)
         catch err
             err isa ErrorException || rethrow()
-            reason = :targeting
-            break
+            return nothing
         end
         norm(u) < s.threshold && (u = zero(u))
         push!(dv, norm(u))
+        push!(tb, t)
         iszero(u) || (x = x + B_VEL * _execute(s.execution, u, rng))
         _nav_burn!(nav, st, s, u)
-        _nav_plan!(nav, st, s, t)
+        return x
+    end
+    for k in 1:s.revs
+        burns_now = (k - 1) % s.cadence == 0
+        t_b = t + φ * T
+        if burns_now && φ == 0
+            x = burn(x, t)
+            x === nothing && (reason = :targeting; break)
+        end
+        # nominal maneuver epochs that the data cutoff applies to
+        planned = Float64[]
+        burns_now && push!(planned, t_b)
+        k % s.cadence == 0 && push!(planned, t_b + T)
+        _nav_plan!(nav, st, s, t, planned)
         s.area_per_maneuver && (f_area = 1 + s.σ_area * randn(rng))
         accel = s.srp === nothing ? nothing :
                 (let m = SRPModel(s.srp.k * f_cr * f_area, s.srp.sun_angle, s.srp.system)
                      τ -> srp_acceleration(m, τ)
                  end)
-        # to mid-revolution; check the distance
-        x, tc, n = _coast(s, nav, st, x, t, t + T / 2, accel, rng; to_end = true, t_m = t)
-        ndesat += n
-        d = orbit_distance(table, x)
-        maxd = max(maxd, d)
-        d > s.escape_distance && (reason = :escaped; break)
-        # second half, then the apolune crossing near one period after t, first
-        # applying any desaturation due before that crossing
-        x, tc, n = _coast(s, nav, st, x, tc, t + 0.9T, accel, rng; to_end = false, t_m = t)
+        # to mid-revolution (check the distance) and to the maneuver, in time order
+        stops = [(t + T / 2, 1)]
+        burns_now && φ > 0 && push!(stops, (t_b, 2))
+        sort!(stops)
+        tc = t
+        for (ts, kind) in stops
+            x, tc, n = _coast(s, nav, st, x, tc, ts, accel, rng; to_end = true, t_a = t)
+            ndesat += n
+            if kind == 1
+                d = orbit_distance(table, x)
+                maxd = max(maxd, d)
+                d > s.escape_distance && (reason = :escaped; break)
+            else
+                xb = burn(x, ts)
+                xb === nothing && (reason = :targeting; break)
+                x = xb
+            end
+        end
+        reason === :none || break
+        # on to 0.9 of the period, then the apolune crossing near one period
+        # after t, first applying any desaturation or measurement due before it
+        x, tc, n = _coast(s, nav, st, x, tc, t + 0.9T, accel, rng; to_end = false, t_a = t)
         ndesat += n
         t_from = t + 0.9T
         crossing = nothing
@@ -292,15 +353,25 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
                 nothing
             end
             crossing === nothing && break
-            due = _desat_epochs(s, t, t_from, tc + crossing[2])
+            t_cross = tc + crossing[2]
+            due = sort!(vcat([(td, 1) for td in _desat_epochs(s, t, t_from, t_cross)],
+                             [(tm, 2) for tm in _nav_times(nav, st, t_from, t_cross)]))
             isempty(due) && break
-            td = due[1]
-            x = propagate(x, td - tc; sys, accel, t0 = tc)
-            tc = td
-            x = x + B_VEL * desaturation_impulse(s.desaturation, rng)
-            _nav_desaturation!(nav, st, s, td)
-            ndesat += 1
-            t_from = nextfloat(td)
+            # measurements up to and including the first desaturation, then find
+            # the crossing again (a desaturation moves it; a measurement does not)
+            for (te, kind) in due
+                x = propagate(x, te - tc; sys, accel, t0 = tc)
+                tc = te
+                t_from = nextfloat(te)
+                if kind == 1
+                    x = x + B_VEL * desaturation_impulse(s.desaturation, rng)
+                    _nav_desaturation!(nav, st, s, te)
+                    ndesat += 1
+                    break
+                else
+                    _nav_measure!(nav, st, x, te, rng)
+                end
+            end
         end
         crossing === nothing && (reason = :escaped; break)
         xa, τa = crossing
@@ -315,7 +386,7 @@ function run_trial(s::MonteCarloSetup, seed::Integer; table::OrbitTable = OrbitT
     years = t * time_unit(sys) / (SECONDS_PER_DAY * 365.25)
     annual = years > 0 ? total * velocity_unit(sys) * 1000 / years : NaN
     errs, covs, nmeas = _nav_record(nav, st)
-    return (; seed, dv, total_dv = total, annual_dv_mps = annual, failed = reason !== :none,
+    return (; seed, dv, burn_times = tb, total_dv = total, annual_dv_mps = annual, failed = reason !== :none,
             reason, revs_completed = n, max_distance = maxd, desaturations = ndesat,
             knowledge_errors = errs, knowledge_covariances = covs, measurements = nmeas)
 end
